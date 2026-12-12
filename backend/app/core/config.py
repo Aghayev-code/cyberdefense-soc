@@ -1,0 +1,54 @@
+"""Application configuration loaded from environment variables / .env."""
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_name: str = "CYBERDEFENSE SECURITY SOC Simulation Platform"
+    app_env: Literal["development", "test", "production"] = "development"
+    database_url: str = "sqlite:///./data/soc_platform.db"
+
+    session_cookie_name: str = "cds_session"
+    session_cookie_secure: bool = False
+    session_absolute_ttl_minutes: int = Field(default=480, ge=5, le=24 * 60)
+    session_idle_timeout_minutes: int = Field(default=60, ge=5, le=24 * 60)
+
+    max_failed_login_attempts: int = Field(default=5, ge=3, le=20)
+    account_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
+    cors_origins: list[str] = ["http://localhost:5173"]
+    log_level: str = "INFO"
+
+    demo_initial_password: str | None = None
+
+    # Log ingestion limits
+    max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=200 * 1024 * 1024)
+    max_records_per_upload: int = Field(default=50_000, ge=10, le=1_000_000)
+    max_generated_events: int = Field(default=50_000, ge=100, le=1_000_000)
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, v):
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @model_validator(mode="after")
+    def _production_guards(self):
+        if self.app_env == "production" and not self.session_cookie_secure:
+            raise ValueError("SESSION_COOKIE_SECURE must be true when APP_ENV=production")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,128 @@
+import type {
+  AuditEntry,
+  BatchDetail,
+  BatchSummary,
+  CurrentUser,
+  DashboardData,
+  DashboardRange,
+  EventDetail,
+  EventSummary,
+  Facets,
+  IngestionOptions,
+  LogCategory,
+  Page,
+  SampleDataset,
+  WindowsEventRef,
+  OnboardingState,
+  OrganizationInfo,
+  ProfileSetup,
+  SessionInfo,
+} from './types'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  /** Extra structured fields from the error body (e.g. batch_id for a failed ingestion). */
+  readonly extra: Record<string, unknown>
+
+  constructor(status: number, code: string, message: string, extra: Record<string, unknown> = {}) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.extra = extra
+  }
+}
+
+/** Fired when the backend reports the session is gone, so the UI can return to sign-in. */
+export const SESSION_EXPIRED_EVENT = 'soc:session-expired'
+
+function extractError(status: number, body: unknown): ApiError {
+  const detail = (body as { detail?: unknown } | null)?.detail
+  if (detail && typeof detail === 'object' && !Array.isArray(detail) && 'message' in detail) {
+    const { code, message, ...extra } = detail as { code?: string; message: string } & Record<string, unknown>
+    return new ApiError(status, code ?? 'error', message, extra)
+  }
+  if (Array.isArray(detail)) {
+    // FastAPI/Pydantic validation errors
+    const msg = detail
+      .map((e: { loc?: (string | number)[]; msg?: string }) => {
+        const field = e.loc?.filter((p) => p !== 'body').join('.')
+        const text = (e.msg ?? 'Invalid value').replace(/^Value error, /, '')
+        return field ? `${field}: ${text}` : text
+      })
+      .join(' ')
+    return new ApiError(status, 'validation_error', msg)
+  }
+  return new ApiError(status, 'error', status >= 500 ? 'The server encountered an error.' : 'Request failed.')
+}
+
+export async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const method = init.method ?? 'GET'
+  const isForm = init.body instanceof FormData
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        ...(init.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
+        ...(method !== 'GET' ? { 'X-SOC-Client': 'web' } : {}),
+      },
+      body: init.body === undefined ? undefined : isForm ? (init.body as FormData) : JSON.stringify(init.body),
+    })
+  } catch {
+    throw new ApiError(0, 'network_error', 'Cannot reach the SOC platform API. Check that the backend is running.')
+  }
+  const body = response.status === 204 ? null : await response.json().catch(() => null)
+  if (!response.ok) {
+    const err = extractError(response.status, body)
+    if (response.status === 401 && path !== '/auth/login' && path !== '/auth/me') {
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
+    }
+    throw err
+  }
+  return body as T
+}
+
+export const api = {
+  login: (username: string, password: string) =>
+    request<CurrentUser>('/auth/login', { method: 'POST', body: { username, password } }),
+  logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
+  me: () => request<CurrentUser>('/auth/me'),
+  changePassword: (current_password: string, new_password: string) =>
+    request<CurrentUser>('/auth/change-password', { method: 'POST', body: { current_password, new_password } }),
+  sessions: () => request<SessionInfo[]>('/auth/sessions'),
+  revokeOtherSessions: () => request<{ message: string }>('/auth/sessions/revoke-others', { method: 'POST' }),
+
+  updateProfile: (changes: Partial<ProfileSetup>) =>
+    request<CurrentUser>('/profile', { method: 'PATCH', body: changes }),
+  activity: (limit = 25) => request<AuditEntry[]>(`/profile/activity?limit=${limit}`),
+
+  onboarding: () => request<OnboardingState>('/onboarding'),
+  completeStep: (key: string, body: { acknowledge_policy?: boolean; profile?: ProfileSetup } = {}) =>
+    request<OnboardingState>(`/onboarding/steps/${encodeURIComponent(key)}/complete`, { method: 'POST', body }),
+  finishOnboarding: () => request<OnboardingState>('/onboarding/complete', { method: 'POST' }),
+
+  organization: () => request<OrganizationInfo>('/organization'),
+
+  dashboard: (range: DashboardRange) => request<DashboardData>(`/dashboard?range=${range}`),
+
+  events: (params: URLSearchParams) => request<Page<EventSummary>>(`/events?${params}`),
+  eventFacets: (params: URLSearchParams) => request<Facets>(`/events/facets?${params}`),
+  event: (id: string) => request<EventDetail>(`/events/${encodeURIComponent(id)}`),
+
+  ingestionOptions: () => request<IngestionOptions>('/ingestion/options'),
+  upload: (form: FormData) => request<BatchSummary>('/ingestion/upload', { method: 'POST', body: form }),
+  batches: (page = 1, pageSize = 25) => request<Page<BatchSummary>>(`/ingestion/batches?page=${page}&page_size=${pageSize}`),
+  batch: (id: string) => request<BatchDetail>(`/ingestion/batches/${encodeURIComponent(id)}`),
+  purgeBatch: (id: string) => request<{ message: string }>(`/ingestion/batches/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  samples: () => request<SampleDataset[]>('/ingestion/samples'),
+  loadSample: (key: string) => request<BatchSummary>(`/ingestion/samples/${encodeURIComponent(key)}/load`, { method: 'POST' }),
+  sampleDownloadUrl: (key: string) => `/api/ingestion/samples/${encodeURIComponent(key)}/download`,
+  generate: (body: { hours: number; intensity: 'low' | 'normal' | 'high'; categories: LogCategory[]; seed?: number }) =>
+    request<{ batches: BatchSummary[]; total_accepted: number }>('/ingestion/generate', { method: 'POST', body }),
+
+  windowsEventReference: () =>
+    request<{ disclaimer: { en: string; az: string }; events: WindowsEventRef[] }>('/reference/windows-events'),
+}

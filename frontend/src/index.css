@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+
+  /* Surfaces */
+  --color-canvas: #080b10;
+  --color-surface: #0e131a;
+  --color-surface-2: #131a23;
+  --color-surface-3: #18212c;
+  --color-line: #1f2935;
+  --color-line-strong: #2b3746;
+
+  /* Text */
+  --color-fg: #e6edf3;
+  --color-fg-muted: #9aa7b6;
+  --color-fg-subtle: #6b7887;
+
+  /* Brand / accent */
+  --color-accent: #38bdf8;
+  --color-accent-strong: #0ea5e9;
+  --color-accent-soft: #0c2a3b;
+
+  /* Severity scale. Validated on the chart surface (#0e131a) with the dataviz
+     palette validator: adjacent CVD dE >= 12, normal-vision dE >= 17.
+     Always shown together with a text label, never colour alone. */
+  --color-sev-critical: #d93a6a;
+  --color-sev-high: #f07a2a;
+  --color-sev-medium: #e9c33a;
+  --color-sev-low: #3b8ff0;
+  --color-sev-info: #7d8a99;
+
+  /* Single-series data colour (event volume, magnitudes) */
+  --color-series: #38bdf8;
+  --color-grid: #1b2430;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-fg font-sans antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    background: #0ea5e955;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2b3746 transparent;
+  }
+}

@@ -1,0 +1,51 @@
+import type { DataOrigin, EventStatus, LogCategory, Severity } from '../lib/types'
+
+export const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'informational']
+
+export const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+  informational: 'Info',
+}
+
+export const SEVERITY_COLOR: Record<Severity, string> = {
+  critical: 'var(--color-sev-critical)',
+  high: 'var(--color-sev-high)',
+  medium: 'var(--color-sev-medium)',
+  low: 'var(--color-sev-low)',
+  informational: 'var(--color-sev-info)',
+}
+
+export const CATEGORY_LABEL: Record<LogCategory, string> = {
+  windows: 'Windows Event Logs',
+  linux_auth: 'Linux Authentication',
+  application: 'Application',
+  firewall: 'Firewall',
+  network: 'Network',
+  web: 'Web Server',
+}
+
+export const CATEGORIES = Object.keys(CATEGORY_LABEL) as LogCategory[]
+
+export const ORIGIN_LABEL: Record<DataOrigin, string> = {
+  imported: 'Imported',
+  synthetic: 'Synthetic sample',
+  generated: 'Lab generated',
+}
+
+export const ORIGIN_HELP: Record<DataOrigin, string> = {
+  imported: 'Uploaded by an analyst from a file.',
+  synthetic: 'Curated synthetic sample dataset shipped with the platform.',
+  generated: 'Produced by the platform lab traffic generator.',
+}
+
+export const STATUS_LABEL: Record<EventStatus, string> = { success: 'Success', failure: 'Failure', unknown: 'Unknown' }
+
+export const AUDIT_ACTION_LABEL: Record<string, string> = {
+  'log.ingest': 'ingested a log file',
+  'log.sample_load': 'loaded a synthetic sample dataset',
+  'log.generate': 'generated lab traffic',
+  'log.purge': 'purged an ingestion batch',
+}

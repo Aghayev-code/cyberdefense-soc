@@ -1,0 +1,141 @@
+from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import api_error, get_current_session, get_current_user
+from app.api.serializers import current_user_payload
+from app.core.config import Settings, get_settings
+from app.core.security import password_policy_errors, verify_password
+from app.db.session import get_db
+from app.models import User, UserSession
+from app.schemas.auth import ChangePasswordRequest, CurrentUser, LoginRequest, MessageResponse, SessionInfo
+from app.services import audit, auth
+from app.services.audit import AuditAction
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+GENERIC_LOGIN_ERROR = (
+    "Sign-in failed. Check your username and password. "
+    "After repeated failures the account is temporarily locked."
+)
+
+
+def _set_session_cookie(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(
+        key=settings.session_cookie_name,
+        value=token,
+        max_age=settings.session_absolute_ttl_minutes * 60,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="strict",
+        path="/api",
+    )
+
+
+def _clear_session_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        key=settings.session_cookie_name,
+        path="/api",
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite="strict",
+    )
+
+
+@router.post("/login", response_model=CurrentUser)
+def login(
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    try:
+        result = auth.authenticate(db, settings, body.username, body.password, request)
+    except auth.AuthenticationError:
+        raise api_error(status.HTTP_401_UNAUTHORIZED, "invalid_credentials", GENERIC_LOGIN_ERROR)
+    _set_session_cookie(response, settings, result.token)
+    return current_user_payload(result.user)
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    token = request.cookies.get(settings.session_cookie_name)
+    if token:
+        session = auth.resolve_session(db, settings, token)
+        if session is not None:
+            auth.revoke_session(db, session, "logout")
+            audit.record(db, action=AuditAction.LOGOUT, outcome="success", request=request, actor=session.user)
+            db.commit()
+    _clear_session_cookie(response, settings)
+    return MessageResponse(message="Signed out.")
+
+
+@router.get("/me", response_model=CurrentUser)
+def me(user: User = Depends(get_current_user)):
+    return current_user_payload(user)
+
+
+@router.post("/change-password", response_model=CurrentUser)
+def change_password(
+    body: ChangePasswordRequest,
+    request: Request,
+    session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+):
+    user = session.user
+    if not verify_password(body.current_password, user.password_hash):
+        audit.record(
+            db,
+            action=AuditAction.PASSWORD_CHANGE,
+            outcome="failure",
+            request=request,
+            actor=user,
+            details={"reason": "current_password_mismatch"},
+        )
+        db.commit()
+        raise api_error(status.HTTP_400_BAD_REQUEST, "invalid_current_password", "Current password is incorrect.")
+    if body.new_password == body.current_password:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "password_reused",
+            "The new password must be different from the current password.",
+        )
+    errors = password_policy_errors(body.new_password, username=user.username)
+    if errors:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "password_policy", " ".join(errors))
+    auth.change_password(db, user, body.new_password, session, request)
+    return current_user_payload(user)
+
+
+@router.get("/sessions", response_model=list[SessionInfo])
+def list_sessions(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)):
+    result = []
+    for s in auth.active_sessions(db, session.user):
+        info = SessionInfo.model_validate(s)
+        info.current = s.id == session.id
+        result.append(info)
+    return result
+
+
+@router.post("/sessions/revoke-others", response_model=MessageResponse)
+def revoke_other_sessions(
+    request: Request,
+    session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+):
+    count = auth.revoke_other_sessions(db, session.user, session.id, "revoked_by_user")
+    audit.record(
+        db,
+        action=AuditAction.SESSIONS_REVOKED,
+        outcome="success",
+        request=request,
+        actor=session.user,
+        details={"count": count},
+    )
+    db.commit()
+    return MessageResponse(message=f"{count} other session(s) signed out.")

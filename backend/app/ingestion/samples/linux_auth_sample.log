@@ -1,0 +1,162 @@
+2026-12-09T06:05:27+00:00 web-01 sshd[25085]: Accepted publickey for it.admin from 10.20.1.12 port 44370 ssh2: ED25519 SHA256:0934259630835557
+2026-12-09T06:05:27+00:00 web-01 sshd[25085]: pam_unix(sshd:session): session opened for user it.admin(uid=1031) by (uid=0)
+2026-12-09T06:06:37+00:00 web-01 sshd[25085]: pam_unix(sshd:session): session closed for user it.admin
+2026-12-09T06:07:13+00:00 app-01 sshd[22372]: Accepted publickey for r.aliyev from 10.20.0.40 port 63364 ssh2: ED25519 SHA256:9e41842d987a8e2d
+2026-12-09T06:07:13+00:00 app-01 sshd[22372]: pam_unix(sshd:session): session opened for user r.aliyev(uid=1016) by (uid=0)
+2026-12-09T06:10:51+00:00 app-01 sshd[22372]: pam_unix(sshd:session): session closed for user r.aliyev
+2026-12-09T06:08:57+00:00 web-01 sshd[29591]: Accepted publickey for r.aliyev from 10.20.0.40 port 46244 ssh2: ED25519 SHA256:bbbba25c14031472
+2026-12-09T06:08:57+00:00 web-01 sshd[29591]: pam_unix(sshd:session): session opened for user r.aliyev(uid=1038) by (uid=0)
+2026-12-09T06:19:29+00:00 web-01 sshd[29591]: pam_unix(sshd:session): session closed for user r.aliyev
+2026-12-09T06:16:20+00:00 web-01 CRON[29852]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T06:16:20+00:00 web-01 CRON[29852]: pam_unix(cron:session): session closed for user root
+2026-12-09T06:23:11+00:00 bastion-01 sshd[39686]: Invalid user test from 203.0.113.45 port 35740
+2026-12-09T06:23:11+00:00 bastion-01 sshd[39686]: Failed password for invalid user test from 203.0.113.45 port 35740 ssh2
+2026-12-09T06:23:11+00:00 bastion-01 sshd[39686]: Disconnected from invalid user test 203.0.113.45 port 35740 [preauth]
+2026-12-09T06:24:13+00:00 app-01 CRON[27085]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T06:24:13+00:00 app-01 CRON[27085]: pam_unix(cron:session): session closed for user root
+2026-12-09T06:28:57+00:00 bastion-01 sudo[39272]:   deploy : TTY=pts/0 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/apt-get update
+2026-12-09T06:33:45+00:00 bastion-01 sshd[32572]: Invalid user admin from 203.0.113.66 port 44001
+2026-12-09T06:33:45+00:00 bastion-01 sshd[32572]: Failed password for invalid user admin from 203.0.113.66 port 44001 ssh2
+2026-12-09T06:33:45+00:00 bastion-01 sshd[32572]: Disconnected from invalid user admin 203.0.113.66 port 44001 [preauth]
+2026-12-09T06:35:11+00:00 bastion-01 sshd[14611]: Invalid user postgres from 203.0.113.133 port 51863
+2026-12-09T06:35:11+00:00 bastion-01 sshd[14611]: Failed password for invalid user postgres from 203.0.113.133 port 51863 ssh2
+2026-12-09T06:35:11+00:00 bastion-01 sshd[14611]: Disconnected from invalid user postgres 203.0.113.133 port 51863 [preauth]
+2026-12-09T06:37:34+00:00 app-01 CRON[31350]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T06:37:34+00:00 app-01 CRON[31350]: pam_unix(cron:session): session closed for user root
+2026-12-09T06:40:12+00:00 bastion-01 sshd[6021]: Invalid user postgres from 203.0.113.7 port 49550
+2026-12-09T06:40:12+00:00 bastion-01 sshd[6021]: Failed password for invalid user postgres from 203.0.113.7 port 49550 ssh2
+2026-12-09T06:40:12+00:00 bastion-01 sshd[6021]: Disconnected from invalid user postgres 203.0.113.7 port 49550 [preauth]
+2026-12-09T06:42:22+00:00 app-01 sshd[38875]: Accepted publickey for it.admin from 10.20.1.12 port 46047 ssh2: ED25519 SHA256:8f2eaf0dbfa112c0
+2026-12-09T06:42:22+00:00 app-01 sshd[38875]: pam_unix(sshd:session): session opened for user it.admin(uid=1095) by (uid=0)
+2026-12-09T06:50:48+00:00 app-01 sshd[38875]: pam_unix(sshd:session): session closed for user it.admin
+2026-12-09T06:44:11+00:00 bastion-01 sshd[2064]: Invalid user test from 203.0.113.7 port 45426
+2026-12-09T06:44:11+00:00 bastion-01 sshd[2064]: Failed password for invalid user test from 203.0.113.7 port 45426 ssh2
+2026-12-09T06:44:11+00:00 bastion-01 sshd[2064]: Disconnected from invalid user test 203.0.113.7 port 45426 [preauth]
+2026-12-09T06:47:18+00:00 bastion-01 sshd[4775]: Invalid user test from 203.0.113.7 port 43612
+2026-12-09T06:47:18+00:00 bastion-01 sshd[4775]: Failed password for invalid user test from 203.0.113.7 port 43612 ssh2
+2026-12-09T06:47:18+00:00 bastion-01 sshd[4775]: Disconnected from invalid user test 203.0.113.7 port 43612 [preauth]
+2026-12-09T06:56:53+00:00 bastion-01 sshd[25272]: Accepted publickey for ansible from 10.20.1.12 port 60159 ssh2: ED25519 SHA256:c9b3769e8447e4ca
+2026-12-09T06:56:53+00:00 bastion-01 sshd[25272]: pam_unix(sshd:session): session opened for user ansible(uid=1083) by (uid=0)
+2026-12-09T07:08:53+00:00 bastion-01 sshd[25272]: pam_unix(sshd:session): session closed for user ansible
+2026-12-09T06:57:10+00:00 app-01 CRON[17352]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T06:57:10+00:00 app-01 CRON[17352]: pam_unix(cron:session): session closed for user root
+2026-12-09T07:03:56+00:00 bastion-01 sshd[23992]: Invalid user guest from 203.0.113.120 port 52492
+2026-12-09T07:03:56+00:00 bastion-01 sshd[23992]: Failed password for invalid user guest from 203.0.113.120 port 52492 ssh2
+2026-12-09T07:03:56+00:00 bastion-01 sshd[23992]: Disconnected from invalid user guest 203.0.113.120 port 52492 [preauth]
+2026-12-09T07:03:56+00:00 web-01 CRON[4714]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T07:03:56+00:00 web-01 CRON[4714]: pam_unix(cron:session): session closed for user root
+2026-12-09T07:04:56+00:00 bastion-01 sshd[17905]: Invalid user guest from 203.0.113.244 port 51098
+2026-12-09T07:04:56+00:00 bastion-01 sshd[17905]: Failed password for invalid user guest from 203.0.113.244 port 51098 ssh2
+2026-12-09T07:04:56+00:00 bastion-01 sshd[17905]: Disconnected from invalid user guest 203.0.113.244 port 51098 [preauth]
+2026-12-09T10:21:13+00:00 app-01 sshd[
+2026-12-09T07:05:39+00:00 bastion-01 sudo[23043]:   r.aliyev : TTY=pts/3 ; PWD=/home/r.aliyev ; USER=root ; COMMAND=/usr/bin/apt-get update
+2026-12-09T07:06:49+00:00 web-01 sshd[4569]: Accepted publickey for ansible from 10.20.1.12 port 40241 ssh2: ED25519 SHA256:5509190921f503d7
+2026-12-09T07:06:49+00:00 web-01 sshd[4569]: pam_unix(sshd:session): session opened for user ansible(uid=1028) by (uid=0)
+2026-12-09T07:15:33+00:00 web-01 sshd[4569]: pam_unix(sshd:session): session closed for user ansible
+2026-12-09T07:11:14+00:00 bastion-01 sshd[35628]: Invalid user postgres from 203.0.113.7 port 41503
+2026-12-09T07:11:14+00:00 bastion-01 sshd[35628]: Failed password for invalid user postgres from 203.0.113.7 port 41503 ssh2
+2026-12-09T07:11:14+00:00 bastion-01 sshd[35628]: Disconnected from invalid user postgres 203.0.113.7 port 41503 [preauth]
+2026-12-09T07:13:52+00:00 bastion-01 sshd[1105]: Invalid user test from 203.0.113.120 port 38082
+2026-12-09T07:13:52+00:00 bastion-01 sshd[1105]: Failed password for invalid user test from 203.0.113.120 port 38082 ssh2
+2026-12-09T07:13:52+00:00 bastion-01 sshd[1105]: Disconnected from invalid user test 203.0.113.120 port 38082 [preauth]
+2026-12-09T07:14:34+00:00 web-01 sshd[6060]: Accepted publickey for r.aliyev from 10.20.1.12 port 59116 ssh2: ED25519 SHA256:d8e38baf30436239
+2026-12-09T07:14:34+00:00 web-01 sshd[6060]: pam_unix(sshd:session): session opened for user r.aliyev(uid=1007) by (uid=0)
+2026-12-09T07:17:54+00:00 web-01 sshd[6060]: pam_unix(sshd:session): session closed for user r.aliyev
+2026-12-09T07:23:06+00:00 bastion-01 sshd[13846]: Invalid user test from 203.0.113.201 port 64112
+2026-12-09T07:23:06+00:00 bastion-01 sshd[13846]: Failed password for invalid user test from 203.0.113.201 port 64112 ssh2
+2026-12-09T07:23:06+00:00 bastion-01 sshd[13846]: Disconnected from invalid user test 203.0.113.201 port 64112 [preauth]
+2026-12-09T07:24:00+00:00 bastion-01 sshd[5135]: Accepted publickey for deploy from 10.20.2.5 port 59116 ssh2: ED25519 SHA256:0dd05e6836e17361
+2026-12-09T07:24:00+00:00 bastion-01 sshd[5135]: pam_unix(sshd:session): session opened for user deploy(uid=1020) by (uid=0)
+2026-12-09T07:26:23+00:00 bastion-01 sshd[5135]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T07:24:32+00:00 bastion-01 sshd[35484]: Invalid user admin from 203.0.113.244 port 53863
+2026-12-09T07:24:32+00:00 bastion-01 sshd[35484]: Failed password for invalid user admin from 203.0.113.244 port 53863 ssh2
+2026-12-09T07:24:32+00:00 bastion-01 sshd[35484]: Disconnected from invalid user admin 203.0.113.244 port 53863 [preauth]
+2026-12-09T07:28:07+00:00 bastion-01 sshd[12260]: Invalid user ubuntu from 203.0.113.7 port 47850
+2026-12-09T07:28:07+00:00 bastion-01 sshd[12260]: Failed password for invalid user ubuntu from 203.0.113.7 port 47850 ssh2
+2026-12-09T07:28:07+00:00 bastion-01 sshd[12260]: Disconnected from invalid user ubuntu 203.0.113.7 port 47850 [preauth]
+2026-12-09T07:30:37+00:00 app-01 sshd[23772]: Accepted publickey for deploy from 10.20.1.12 port 44601 ssh2: ED25519 SHA256:318c31f088f1eef7
+2026-12-09T07:30:37+00:00 app-01 sshd[23772]: pam_unix(sshd:session): session opened for user deploy(uid=1079) by (uid=0)
+2026-12-09T07:40:06+00:00 app-01 sshd[23772]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T07:33:00+00:00 bastion-01 sshd[19221]: Invalid user test from 203.0.113.133 port 64795
+2026-12-09T07:33:00+00:00 bastion-01 sshd[19221]: Failed password for invalid user test from 203.0.113.133 port 64795 ssh2
+2026-12-09T07:33:00+00:00 bastion-01 sshd[19221]: Disconnected from invalid user test 203.0.113.133 port 64795 [preauth]
+2026-12-09T07:34:05+00:00 web-01 CRON[32159]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T07:34:05+00:00 web-01 CRON[32159]: pam_unix(cron:session): session closed for user root
+2026-12-09T07:35:16+00:00 bastion-01 sudo[3439]:   it.admin : TTY=pts/3 ; PWD=/home/it.admin ; USER=root ; COMMAND=/usr/bin/docker ps
+2026-12-09T07:36:27+00:00 bastion-01 CRON[39750]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T07:36:27+00:00 bastion-01 CRON[39750]: pam_unix(cron:session): session closed for user root
+2026-12-09T07:37:56+00:00 bastion-01 sudo[5930]:   deploy : TTY=pts/2 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/apt-get update
+2026-12-09T07:43:20+00:00 bastion-01 sshd[17212]: Accepted publickey for it.admin from 10.20.2.5 port 40279 ssh2: ED25519 SHA256:f20205931752d1fd
+2026-12-09T07:43:20+00:00 bastion-01 sshd[17212]: pam_unix(sshd:session): session opened for user it.admin(uid=1018) by (uid=0)
+kernel: [12345.678] usb 1-1: new high-speed USB device
+2026-12-09T07:58:20+00:00 bastion-01 sshd[17212]: pam_unix(sshd:session): session closed for user it.admin
+2026-12-09T07:45:01+00:00 web-01 sshd[15226]: Accepted publickey for deploy from 10.20.1.12 port 46822 ssh2: ED25519 SHA256:16e49dd2c9ac3a59
+2026-12-09T07:45:01+00:00 web-01 sshd[15226]: pam_unix(sshd:session): session opened for user deploy(uid=1037) by (uid=0)
+2026-12-09T07:56:20+00:00 web-01 sshd[15226]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T07:50:59+00:00 web-01 sshd[34373]: Accepted publickey for deploy from 10.20.2.5 port 57099 ssh2: ED25519 SHA256:9495caf02758c706
+2026-12-09T07:50:59+00:00 web-01 sshd[34373]: pam_unix(sshd:session): session opened for user deploy(uid=1019) by (uid=0)
+2026-12-09T08:03:24+00:00 web-01 sshd[34373]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T07:56:06+00:00 app-01 CRON[37385]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T07:56:06+00:00 app-01 CRON[37385]: pam_unix(cron:session): session closed for user root
+2026-12-09T07:59:12+00:00 app-01 sudo[36138]:   r.aliyev : TTY=pts/2 ; PWD=/home/r.aliyev ; USER=root ; COMMAND=/usr/bin/tail -n 200 /var/log/nginx/error.log
+2026-12-09T07:59:40+00:00 bastion-01 sshd[1961]: Invalid user user from 203.0.113.133 port 48839
+2026-12-09T07:59:40+00:00 bastion-01 sshd[1961]: Failed password for invalid user user from 203.0.113.133 port 48839 ssh2
+2026-12-09T07:59:40+00:00 bastion-01 sshd[1961]: Disconnected from invalid user user 203.0.113.133 port 48839 [preauth]
+2026-12-09T08:01:34+00:00 bastion-01 CRON[20905]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T08:01:34+00:00 bastion-01 CRON[20905]: pam_unix(cron:session): session closed for user root
+2026-12-09T08:03:13+00:00 bastion-01 sshd[33636]: Accepted publickey for deploy from 10.20.2.5 port 64647 ssh2: ED25519 SHA256:bd4eb9d2ed6ffbb0
+2026-12-09T08:03:13+00:00 bastion-01 sshd[33636]: pam_unix(sshd:session): session opened for user deploy(uid=1095) by (uid=0)
+2026-12-09T08:05:47+00:00 bastion-01 sshd[33636]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T08:04:36+00:00 app-01 CRON[25072]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T08:04:36+00:00 app-01 CRON[25072]: pam_unix(cron:session): session closed for user root
+2026-12-09T08:12:24+00:00 web-01 sshd[11053]: Accepted publickey for ansible from 10.20.2.5 port 46894 ssh2: ED25519 SHA256:cec2cea75fa57cf3
+2026-12-09T08:12:24+00:00 web-01 sshd[11053]: pam_unix(sshd:session): session opened for user ansible(uid=1089) by (uid=0)
+2026-12-09T08:20:46+00:00 web-01 sshd[11053]: pam_unix(sshd:session): session closed for user ansible
+2026-12-09T08:23:14+00:00 bastion-01 sudo[36786]:   r.aliyev : TTY=pts/3 ; PWD=/home/r.aliyev ; USER=root ; COMMAND=/usr/bin/tail -n 200 /var/log/nginx/error.log
+2026-12-09T08:25:37+00:00 web-01 sudo[20377]:   it.admin : TTY=pts/1 ; PWD=/home/it.admin ; USER=root ; COMMAND=/usr/bin/systemctl restart nginx
+2026-12-09T08:26:52+00:00 bastion-01 sshd[32634]: Invalid user ubuntu from 203.0.113.201 port 52097
+2026-12-09T08:26:52+00:00 bastion-01 sshd[32634]: Failed password for invalid user ubuntu from 203.0.113.201 port 52097 ssh2
+2026-12-09T08:26:52+00:00 bastion-01 sshd[32634]: Disconnected from invalid user ubuntu 203.0.113.201 port 52097 [preauth]
+2026-12-09T08:28:45+00:00 web-01 CRON[37491]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T08:28:45+00:00 web-01 CRON[37491]: pam_unix(cron:session): session closed for user root
+2026-12-09T08:33:40+00:00 web-01 sudo[16456]:   r.aliyev : TTY=pts/1 ; PWD=/home/r.aliyev ; USER=root ; COMMAND=/usr/bin/docker ps
+2026-12-09T08:42:26+00:00 bastion-01 sshd[6796]: Accepted publickey for r.aliyev from 10.20.1.12 port 63249 ssh2: ED25519 SHA256:d244ce753d89a7a8
+2026-12-09T08:42:26+00:00 bastion-01 sshd[6796]: pam_unix(sshd:session): session opened for user r.aliyev(uid=1057) by (uid=0)
+2026-12-09T08:52:15+00:00 bastion-01 sshd[6796]: pam_unix(sshd:session): session closed for user r.aliyev
+2026-12-09T08:52:34+00:00 web-01 sudo[17997]:   deploy : TTY=pts/3 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/bin/journalctl -u app --since today
+2026-12-09T08:53:35+00:00 app-01 sshd[23648]: Accepted publickey for it.admin from 10.20.0.40 port 52526 ssh2: ED25519 SHA256:7a5f47d602739f84
+2026-12-09T08:53:35+00:00 app-01 sshd[23648]: pam_unix(sshd:session): session opened for user it.admin(uid=1018) by (uid=0)
+2026-12-09T08:55:52+00:00 app-01 sshd[23648]: pam_unix(sshd:session): session closed for user it.admin
+2026-12-09T08:59:31+00:00 bastion-01 sshd[33641]: Accepted publickey for deploy from 10.20.2.5 port 61089 ssh2: ED25519 SHA256:04f13fd0c2d73b33
+2026-12-09T08:59:31+00:00 bastion-01 sshd[33641]: pam_unix(sshd:session): session opened for user deploy(uid=1066) by (uid=0)
+2026-12-09T09:01:45+00:00 bastion-01 sshd[33641]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T09:08:16+00:00 bastion-01 CRON[36085]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T09:08:16+00:00 bastion-01 CRON[36085]: pam_unix(cron:session): session closed for user root
+2026-12-09T09:12:58+00:00 bastion-01 sudo[10130]:   r.aliyev : TTY=pts/2 ; PWD=/home/r.aliyev ; USER=root ; COMMAND=/usr/bin/apt-get update
+2026-12-09T09:13:26+00:00 bastion-01 sshd[7269]: Invalid user postgres from 203.0.113.201 port 63788
+2026-12-09T09:13:26+00:00 bastion-01 sshd[7269]: Failed password for invalid user postgres from 203.0.113.201 port 63788 ssh2
+2026-12-09T09:13:26+00:00 bastion-01 sshd[7269]: Disconnected from invalid user postgres 203.0.113.201 port 63788 [preauth]
+2026-12-09T09:20:01+00:00 bastion-01 CRON[8001]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T09:20:01+00:00 bastion-01 CRON[8001]: pam_unix(cron:session): session closed for user root
+2026-12-09T09:32:44+00:00 web-01 CRON[29684]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T09:32:44+00:00 web-01 CRON[29684]: pam_unix(cron:session): session closed for user root
+2026-12-09T09:36:23+00:00 bastion-01 CRON[6272]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T09:36:23+00:00 bastion-01 CRON[6272]: pam_unix(cron:session): session closed for user root
+2026-12-09T09:39:26+00:00 bastion-01 sshd[39017]: Invalid user test from 203.0.113.244 port 45777
+2026-12-09T09:39:26+00:00 bastion-01 sshd[39017]: Failed password for invalid user test from 203.0.113.244 port 45777 ssh2
+2026-12-09T09:39:26+00:00 bastion-01 sshd[39017]: Disconnected from invalid user test 203.0.113.244 port 45777 [preauth]
+2026-12-09T09:42:26+00:00 app-01 sshd[4454]: Accepted publickey for it.admin from 10.20.2.5 port 60270 ssh2: ED25519 SHA256:0ca28ee7e6c82d5d
+2026-12-09T09:42:26+00:00 app-01 sshd[4454]: pam_unix(sshd:session): session opened for user it.admin(uid=1037) by (uid=0)
+2026-12-09T09:50:53+00:00 app-01 sshd[4454]: pam_unix(sshd:session): session closed for user it.admin
+2026-12-09T09:42:53+00:00 bastion-01 sshd[37991]: Invalid user guest from 203.0.113.201 port 35736
+2026-12-09T09:42:53+00:00 bastion-01 sshd[37991]: Failed password for invalid user guest from 203.0.113.201 port 35736 ssh2
+2026-12-09T09:42:53+00:00 bastion-01 sshd[37991]: Disconnected from invalid user guest 203.0.113.201 port 35736 [preauth]
+2026-12-09T09:44:45+00:00 web-01 sshd[37421]: Accepted publickey for deploy from 10.20.0.40 port 57225 ssh2: ED25519 SHA256:4f527b0234db018b
+2026-12-09T09:44:45+00:00 web-01 sshd[37421]: pam_unix(sshd:session): session opened for user deploy(uid=1052) by (uid=0)
+2026-12-09T09:50:12+00:00 web-01 sshd[37421]: pam_unix(sshd:session): session closed for user deploy
+2026-12-09T09:44:49+00:00 bastion-01 sshd[1205]: Invalid user oracle from 203.0.113.45 port 57233
+2026-12-09T09:44:49+00:00 bastion-01 sshd[1205]: Failed password for invalid user oracle from 203.0.113.45 port 57233 ssh2
+2026-12-09T09:44:49+00:00 bastion-01 sshd[1205]: Disconnected from invalid user oracle 203.0.113.45 port 57233 [preauth]
+2026-12-09T09:44:53+00:00 app-01 CRON[2729]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+2026-12-09T09:44:53+00:00 app-01 CRON[2729]: pam_unix(cron:session): session closed for user root
+2026-12-09T09:45:52+00:00 bastion-01 sshd[18288]: Invalid user test from 203.0.113.91 port 53221
