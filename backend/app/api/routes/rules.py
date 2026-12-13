@@ -16,6 +16,7 @@ from app.core.permissions import Permission
 from app.core.time import utcnow
 from app.db.session import get_db
 from app.detection import mitre
+from app.simulation.scenarios import SCENARIOS
 from app.detection.conditions import RuleError, format_timeframe
 from app.detection.engine import aggregation_of, apply_spec, evaluate, logic_summary, run_detection, sync_native_rules
 from app.detection.sigma import parse_rule, render_yaml
@@ -307,6 +308,8 @@ def techniques(_: User = Depends(require_permission(Permission.RULES_READ)), db:
         related_rules = [{"rule_id": r.rule_id, "title": r.title, "enabled": r.enabled} for r in rules if t.id in (r.mitre or [])]
         related_alerts = [{"public_id": a.public_id, "title": a.title, "severity": a.severity, "status": a.status,
                            "created_at": a.created_at} for a in alert_rows if t.id in (a.mitre or [])]
+        rule_ids = {r["rule_id"] for r in related_rules}
+        scenarios = [{"key": s.key, "title": s.title, "difficulty": s.difficulty} for s in SCENARIOS if s.rule_id in rule_ids]
         out.append({**mitre.serialize(t), "rules": related_rules, "alert_count": len(related_alerts),
-                    "recent_alerts": related_alerts[:5]})
+                    "recent_alerts": related_alerts[:5], "scenarios": scenarios})
     return {"tactics": [{"id": i, "name": n} for i, n in mitre.TACTICS], "techniques": out}

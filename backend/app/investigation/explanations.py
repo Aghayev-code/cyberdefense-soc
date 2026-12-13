@@ -95,6 +95,24 @@ EXPLANATIONS: dict[str, dict[str, str]] = {
               "{source_ip} (SRV-FILE01) replicated to {destination_ip}, the contracted backup provider, using svc_backup. No escalation. "
               "Attach the backup-agent logs and the vendor record as evidence.",
     },
+    "suspicious_file_hash": {
+        "az": "Bu, True Positive-dir və eskalasiya tələb edir. {user} istifadəçisi Downloads qovluğundan imzasız {file} faylını işə salıb ({host}). "
+              "Faylın SHA256 hash-ı Threat Intelligence-də zərərli saxta yeniləyici (fake updater) kimi qeydə alınıb. Proqram dərhal logon zamanı "
+              "işə düşən scheduled task yaradıb (persistence) və {destination_ip} ünvanına HTTPS bağlantıları qurub. Host izolyasiya edilməli və "
+              "incident response-a ötürülməlidir.",
+        "en": "This was a True Positive that required escalation. {user} ran the unsigned {file} from their Downloads folder on {host}. "
+              "Its SHA256 matches a known-malicious fake updater in threat intelligence. The program immediately created a logon "
+              "scheduled task (persistence) and connected to {destination_ip} over HTTPS. The host should be isolated and handed to "
+              "incident response.",
+    },
+    "approved_software_install": {
+        "az": "Bu, Benign Positive-dir: qayda düzgün işləyib, amma fəaliyyət icazəlidir. {user} {host} üzərində {file} quraşdırıcısını Downloads "
+              "qovluğundan işə salıb, lakin {request} service-desk sorğusu quraşdırmanı təsdiqləyir və hash proqram allowlist-indədir (SW-0112). "
+              "Persistence və ya qeyri-adi şəbəkə fəaliyyəti yoxdur. Eskalasiya lazım deyil.",
+        "en": "This was a Benign Positive: the rule worked, but the activity was authorized. {user} ran the {file} installer from Downloads on "
+              "{host}; service-desk request {request} approves the installation and the hash is on the software allowlist (SW-0112). "
+              "There is no persistence or unusual network activity. No escalation.",
+    },
     "service_account_lockout": {
         "az": "Bu, False Positive-dir: hücum yoxdur. {user} xidmət hesabının parolu 30 dəqiqə əvvəl sıfırlanıb (4724), amma {source_host} "
               "üzərindəki tətbiq hələ də köhnə parolu istifadə edir. Bütün uğursuz girişlər və bloklanmalar yalnız {source_host}-dan gəlir və "

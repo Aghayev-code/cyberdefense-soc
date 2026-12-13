@@ -153,15 +153,17 @@ never re-alerted, so re-runs are idempotent.
 | CDS-DR-008 | Unusual Data Transfer Volume | ≥200 MB outbound per host / 1h | T1041, T1048 |
 | CDS-DR-009 | Windows Security Audit Log Cleared | 1102 | T1070.001 |
 | CDS-DR-010 | SSH Brute Force Against Linux Host | ≥10 failed SSH logins per source / 10m | T1110 |
+| CDS-DR-011 | Executable Started From User Downloads Folder | 4688 with an image under `\Users\…\Downloads\*.exe` | T1204.002 |
 
 Seniors tune threshold, window, severity, confidence and enablement (versioned, audited with a
 reason); alerts record the rule version that produced them. Sigma rules can be validated (read-only
 dry run against stored events) by everyone and imported by seniors.
 
-**Simulated security activity.** The generator can mix in 1–6 unlabelled activities drawn from 11
+**Simulated security activity.** The generator can mix in 1–6 unlabelled activities drawn from 13
 patterns (brute force leading to compromise, password spraying, encoded PowerShell from Office, privileged
-group misuse with log clearing, C2 beaconing, data exfiltration, web probing, SSH brute force, plus
-benign admin maintenance, approved offsite backups and a stale service-account credential). The
+group misuse with log clearing, C2 beaconing, data exfiltration, web probing, SSH brute force, a
+known-malicious downloaded executable, plus benign admin maintenance, approved offsite backups, an
+approved software install and a stale service-account credential). The
 ground truth (expected verdict, whether escalation is required, key facts) is stored only in a backend
 table that the API never serializes; it is used later to grade investigations.
 
@@ -280,6 +282,65 @@ reports), your open alerts, pending investigations and the current queue. End th
 handover notes (at least 30 characters) and optionally a named recipient. The summary is frozen with
 the shift. The next analyst sees the latest handover and acknowledges it, which is audited.
 
+## Training, Testing Lab, MITRE and performance (Phase 7)
+
+**Scenarios** (`/learning?tab=scenarios`). Ten guided investigations, each with an ID, difficulty,
+background (English and Azerbaijani), log sources, the rule that raises the initial alert and a task
+list. *Start scenario* generates fresh, quiet background traffic for the scenario's log sources plus
+the scenario's activity, ingests it, runs detection and opens an investigation on the initial alert,
+assigned to you. The answer key (expected verdict, escalation, timeline, decisive evidence, Michael
+Carter's feedback and common mistakes in Azerbaijani) stays on the server until the investigation is
+submitted; the scenario page then shows the debrief next to your verdict and score.
+
+| ID | Scenario | Difficulty | Initial alert | Expected |
+|---|---|---|---|---|
+| SCN-01 | Brute Force Leading to Account Compromise | beginner | CDS-DR-001 | TP, escalate |
+| SCN-02 | Password Spraying From an Internal Kiosk | intermediate | CDS-DR-002 | TP, escalate |
+| SCN-03 | Suspicious PowerShell Execution | intermediate | CDS-DR-003 | TP, escalate |
+| SCN-04 | Suspicious File Hash | intermediate | CDS-DR-011 | TP, escalate |
+| SCN-05 | Possible Command-and-Control Traffic | advanced | CDS-DR-005 | TP, escalate |
+| SCN-06 | Privileged Account Misuse | advanced | CDS-DR-004 | TP, escalate |
+| SCN-07 | Suspicious Web Activity | beginner | CDS-DR-007 | TP, no escalation (failed probing) |
+| SCN-08 | Unusual Data Transfer | advanced | CDS-DR-008 | TP, escalate |
+| SCN-09 | Administrative Maintenance on Servers | intermediate | CDS-DR-003 | Benign Positive |
+| SCN-10 | Service Account Lockouts | intermediate | CDS-DR-006 | False Positive |
+
+(The "Expected" column is documentation for instructors; the application never shows it before submission.)
+
+**Detection Rule Testing Lab** (`/detection-rules/lab`). Runs any rule against one of three labeled
+synthetic datasets (baseline day, busy day, quiet night) built in memory from the lab generator plus
+every simulated pattern. Labels come from the patterns' ground truth. TP is a malicious event the
+rule alerted on, FP is a benign event it alerted on, and TN is a benign event it did not alert on. FN
+is a *target* event it missed: a malicious event that matches the rule's selection and comes from
+activity the rule is designed for. Other malicious activity is reported as out of scope. The lab
+shows precision, recall, F1, the confusion matrix, the alerts the rule would raise (malicious, benign
+or mixed, with their source activity) and sample events per class. Threshold and window overrides
+apply to the test only. Nothing is persisted or executed. Each test is audited.
+
+**MITRE ATT&CK** (`/mitre`). Techniques grouped by tactic with filtering and a "covered by a rule"
+view. For each one: technique ID, name and tactics, a description, how it appears in logs,
+investigation recommendations, related detection rules, related alerts and training scenarios, and an
+Azerbaijani note. It is a defensive reference only.
+
+**Learning Center** (`/learning`). Twelve topics in Azerbaijani with English terms kept: SOC
+fundamentals, SIEM, log analysis, Windows Event Logs, Linux authentication logs, alert triage, incident
+response, MITRE ATT&CK, detection engineering, false positives and negatives, evidence handling, and
+reporting. Each topic has sections, key terms, links to the matching platform pages, rules and
+scenarios, and a three-question knowledge check. Answers are graded on the server (pass with 2 of 3)
+and explanations are returned only after submission. Attempts are stored.
+
+**My Performance** (`/performance`). An XP ledger (`xp_ledger`, one entry per source) that only counts
+evaluated work:
+- mentor-graded investigations earn their score × the scenario difficulty (1.0 / 1.25 / 1.5);
+- finalized reports earn half their quality score;
+- knowledge checks earn 20 XP the first time they are passed.
+
+Time, clicks, retries and ungraded work earn nothing. The page shows level, current and longest streak
+(days with evaluated work), completed investigations, accuracy, average score, average time (shown,
+never rewarded), escalation quality, report quality, learning progress, completed scenarios, score
+components by rubric area, outcomes, recent graded work, XP history, and a mentor tip aimed at the
+weakest rubric area.
+
 ## Tests
 
 ```bash
@@ -293,9 +354,9 @@ cd frontend && npm test && npm run typecheck && npm run build
 |------:|-------|--------|
 | 1 | Foundation, authentication, onboarding, profile, roles, navigation | **Done** |
 | 2 | SOC dashboard, log ingestion, normalization, Log Explorer, Windows Event ID reference | **Done** |
-| 3 | Python detection engine, 10 rules, Sigma-inspired definitions and import | **Done** |
+| 3 | Python detection engine, 11 rules, Sigma-inspired definitions and import | **Done** |
 | 4 | Alert queue, priority model, SLA, assignment, lifecycle | **Done** |
 | 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | **Done** |
 | 6 | Incidents, case management, reports (PDF), shift management | **Done** |
-| 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | Planned |
+| 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | **Done** |
 | 8 | Integration, security review, performance, QA, UI refinement | Planned |

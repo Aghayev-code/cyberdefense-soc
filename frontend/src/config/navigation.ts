@@ -195,7 +195,7 @@ export const MODULES: ModuleDefinition[] = [
     capabilities: [
       'Objective, recommended checks, relevant logs, evidence to collect',
       'Escalation criteria, possible outcomes, documentation requirements',
-      'Six playbooks covering the core detection scenarios',
+      'Seven playbooks covering the core detection scenarios',
     ],
     workflowStage: 'Guidance during Investigation',
   },
@@ -269,8 +269,8 @@ export const MODULE_GROUPS = [
   'Analyst Development',
 ] as const
 
-/** Build phase currently delivered. Phase 2: SOC Overview dashboard and Log Explorer. */
-export const CURRENT_PHASE = 6
+/** Build phase currently delivered. */
+export const CURRENT_PHASE = 7
 
 export function isAvailable(m: ModuleDefinition): boolean {
   return m.phase <= CURRENT_PHASE

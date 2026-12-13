@@ -21,6 +21,7 @@ from app.api.routes import (
     rules,
     shifts,
     system,
+    training,
 )
 from app.core.config import get_settings
 from app.core.logging import configure_logging
@@ -95,7 +96,8 @@ def create_app() -> FastAPI:
         )
 
     for router in (system.router, auth.router, profile.router, onboarding.router, ingestion.router, events.router, dashboard.router,
-                   rules.router, alerts.router, investigations.router, cases.router, reports.router, shifts.router):
+                   rules.router, alerts.router, investigations.router, cases.router, reports.router, shifts.router,
+                   training.router):
         app.include_router(router, prefix="/api")
     return app
 

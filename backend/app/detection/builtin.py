@@ -292,4 +292,29 @@ tags:
   - attack.credential_access
   - attack.t1110
 """),
+    NativeRule("CDS-DR-011", "medium", f"""
+title: Executable Started From User Downloads Folder
+id: 4c0b9e52-6f1d-4b8e-9a51-0d6f2b7c1a11
+status: stable
+description: A program was started directly from a user's Downloads folder. Downloaded executables should be checked against threat intelligence and the software allowlist.
+author: {AUTHOR}
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    EventID: 4688
+    Image|contains|all:
+      - '\\Users\\'
+      - '\\Downloads\\'
+    Image|endswith: '.exe'
+  timeframe: 30m
+  condition: selection
+falsepositives:
+  - Approved software installers downloaded by users through a service-desk request
+level: medium
+tags:
+  - attack.execution
+  - attack.t1204.002
+"""),
 )

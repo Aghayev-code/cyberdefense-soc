@@ -232,6 +232,33 @@ def ssh_bruteforce(rng: random.Random, t: datetime) -> PatternOutput:
     return o
 
 
+def suspicious_file_hash(rng: random.Random, t: datetime) -> PatternOutput:
+    from app.investigation.intel import SAMPLE_HASHES
+
+    o = PatternOutput()
+    user = _pick_user(rng)
+    ws, ip = WORKSTATIONS[user]
+    path = f"C:\\Users\\{user}\\Downloads\\update_helper.exe"
+    digest = SAMPLE_HASHES["update_helper.exe"]
+    o.add(APP, _app(t - timedelta(seconds=40), ws, "WARN", "endpoint-agent", "file_created", "success",
+                    f"New executable written by chrome.exe: {path} (sha256={digest}, signer=unsigned)",
+                    user=user, file_name="update_helper.exe", file_path=path, sha256=digest, signer="unsigned"))
+    o.add(W, _win(t, 4688, ws, SubjectUserName=user, SubjectDomainName=DOMAIN, NewProcessName=path,
+                  CommandLine=f'"{path}" /silent', ParentProcessName="C:\\Windows\\explorer.exe", Keywords="Audit Success"))
+    o.add(W, _win(t + timedelta(seconds=12), 4688, ws, SubjectUserName=user, SubjectDomainName=DOMAIN,
+                  NewProcessName="C:\\Windows\\System32\\schtasks.exe",
+                  CommandLine='schtasks.exe /create /tn "UpdateHelper" /tr "%LOCALAPPDATA%\\UpdateHelper\\uh.exe" /sc onlogon',
+                  ParentProcessName=path, Keywords="Audit Success"))
+    dst = "198.51.100.77"
+    for k in range(4):
+        o.add(NET, _net(t + timedelta(seconds=30 + k * 90), rng, ip, dst, 443, rng.randint(900, 2400), rng.randint(3000, 9000)))
+    o.facts = {"user": user, "host": ws, "file": "update_helper.exe", "sha256": digest, "destination_ip": dst,
+               "key_points": ["an unsigned executable was downloaded and run from the user's Downloads folder",
+                              "its SHA256 matches a known-malicious fake updater in threat intelligence",
+                              "it created a logon scheduled task (persistence) and connected to 198.51.100.77"]}
+    return o
+
+
 # ---------------------------------------------------------------- legitimate look-alikes
 
 def admin_maintenance(rng: random.Random, t: datetime) -> PatternOutput:
@@ -302,6 +329,27 @@ def service_account_lockout(rng: random.Random, t: datetime) -> PatternOutput:
     return o
 
 
+def approved_software_install(rng: random.Random, t: datetime) -> PatternOutput:
+    from app.investigation.intel import SAMPLE_HASHES
+
+    o = PatternOutput()
+    user = _pick_user(rng)
+    ws, _ip = WORKSTATIONS[user]
+    path = f"C:\\Users\\{user}\\Downloads\\7z2409-x64.exe"
+    digest = SAMPLE_HASHES["7z2409-x64.exe"]
+    o.add(APP, _app(t - timedelta(minutes=5), "SRV-APP01", "INFO", "service-desk", "software_request", "success",
+                    f"Request RITM-40417 approved: install 7-Zip 24.09 (catalogue SW-0112) on {ws} for {user}", user=user))
+    o.add(APP, _app(t - timedelta(seconds=30), ws, "INFO", "endpoint-agent", "file_created", "success",
+                    f"New executable written by chrome.exe: {path} (sha256={digest}, signer=Igor Pavlov)",
+                    user=user, file_name="7z2409-x64.exe", file_path=path, sha256=digest, signer="Igor Pavlov"))
+    o.add(W, _win(t, 4688, ws, SubjectUserName=user, SubjectDomainName=DOMAIN, NewProcessName=path,
+                  CommandLine=f'"{path}"', ParentProcessName="C:\\Windows\\explorer.exe", Keywords="Audit Success"))
+    o.facts = {"user": user, "host": ws, "file": "7z2409-x64.exe", "sha256": digest, "request": "RITM-40417",
+               "key_points": ["the installer hash is on the software allowlist (SW-0112)",
+                              "an approved service-desk request covers the installation", "no persistence or unusual network activity"]}
+    return o
+
+
 PATTERNS: dict[str, Pattern] = {p.key: p for p in [
     Pattern("brute_force_compromise", TRUE_POSITIVE, True, 15, brute_force_compromise, ("CDS-DR-001",)),
     Pattern("password_spray", TRUE_POSITIVE, True, 12, password_spray, ("CDS-DR-002",)),
@@ -311,7 +359,9 @@ PATTERNS: dict[str, Pattern] = {p.key: p for p in [
     Pattern("data_exfiltration", TRUE_POSITIVE, True, 50, data_exfiltration, ("CDS-DR-008",)),
     Pattern("web_attack", TRUE_POSITIVE, False, 8, web_attack, ("CDS-DR-007",)),
     Pattern("ssh_bruteforce", TRUE_POSITIVE, False, 6, ssh_bruteforce, ("CDS-DR-010",)),
+    Pattern("suspicious_file_hash", TRUE_POSITIVE, True, 8, suspicious_file_hash, ("CDS-DR-011",)),
     Pattern("admin_maintenance", BENIGN_POSITIVE, False, 25, admin_maintenance, ("CDS-DR-003",)),
     Pattern("backup_transfer", BENIGN_POSITIVE, False, 55, backup_transfer, ("CDS-DR-008",)),
     Pattern("service_account_lockout", FALSE_POSITIVE, False, 25, service_account_lockout, ("CDS-DR-006",)),
+    Pattern("approved_software_install", BENIGN_POSITIVE, False, 6, approved_software_install, ("CDS-DR-011",)),
 ]}

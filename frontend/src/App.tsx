@@ -24,9 +24,15 @@ import { ReportEditorPage } from './pages/ReportEditorPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { RuleDetailPage } from './pages/RuleDetailPage'
 import { ShiftsPage } from './pages/ShiftsPage'
+import { DetectionLabPage } from './pages/DetectionLabPage'
+import { LearningCenterPage } from './pages/LearningCenterPage'
+import { MitrePage } from './pages/MitrePage'
+import { PerformancePage } from './pages/PerformancePage'
+import { ScenarioPage } from './pages/ScenarioPage'
+import { TopicPage } from './pages/TopicPage'
 import { ThreatIntelPage } from './pages/ThreatIntelPage'
 
-const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel', '/incidents', '/cases', '/reports', '/shifts'])
+const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel', '/incidents', '/cases', '/reports', '/shifts', '/mitre', '/learning', '/performance'])
 
 export default function App() {
   return (
@@ -67,6 +73,7 @@ export default function App() {
         <Route path="alerts" element={<AlertQueuePage />} />
         <Route path="alerts/:alertId" element={<AlertDetailPage />} />
         <Route path="detection-rules" element={<DetectionRulesPage />} />
+        <Route path="detection-rules/lab" element={<DetectionLabPage />} />
         <Route path="detection-rules/:ruleId" element={<RuleDetailPage />} />
         <Route path="investigations" element={<InvestigationsPage />} />
         <Route path="investigations/:investigationId" element={<InvestigationWorkspacePage />} />
@@ -79,6 +86,11 @@ export default function App() {
         <Route path="reports" element={<ReportsPage />} />
         <Route path="reports/:reportId" element={<ReportEditorPage />} />
         <Route path="shifts" element={<ShiftsPage />} />
+        <Route path="mitre" element={<MitrePage />} />
+        <Route path="learning" element={<LearningCenterPage />} />
+        <Route path="learning/topics/:topicKey" element={<TopicPage />} />
+        <Route path="learning/scenarios/:scenarioKey" element={<ScenarioPage />} />
+        <Route path="performance" element={<PerformancePage />} />
         {MODULES.filter((m) => !IMPLEMENTED.has(m.path)).map((m) => (
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />
         ))}

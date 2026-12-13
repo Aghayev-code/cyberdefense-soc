@@ -172,6 +172,30 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         mitre=("T1110", "T1531"),
         az_summary="Hesab bloklanmasında bloklanmanın haradan gəldiyini (caller computer) və bu yaxınlarda parolun dəyişdirilib-dəyişdirilmədiyini yoxla. Çox vaxt səbəb köhnə parolu saxlayan xidmətdir.",
     ),
+    Playbook(
+        key="PB-07-suspicious-file", name="Suspicious File Execution",
+        triggers=("CDS-DR-011",),
+        trigger_text="An executable was started from a user's Downloads folder.",
+        objective="Decide whether the downloaded program is malicious, approved software, or unknown, using its hash and context.",
+        checks=(
+            Check("pb7-hash", "Find the file's SHA256 in the endpoint agent log and look it up in Threat Intelligence."),
+            Check("pb7-origin", "Identify how the file arrived (browser download, email attachment, removable media)."),
+            Check("pb7-request", "Check for an approved software request or allowlist entry covering the program."),
+            Check("pb7-children", "Review child processes started by the program (scheduled tasks, scripts, services)."),
+            Check("pb7-network", "Check for network connections from the host shortly after execution."),
+        ),
+        logs=("Windows Security 4688 (process creation)", "Endpoint agent file events", "Network connection logs"),
+        evidence=("Process creation event", "File hash and threat intelligence result", "Child process and network events"),
+        escalation_criteria=("Hash matches known-malicious intelligence", "Persistence created or outbound connections to unknown hosts",
+                             "Unknown unsigned program with no approved request"),
+        outcomes={"true_positive": "Malicious program executed; escalate for host isolation and reimaging.",
+                  "benign_positive": "Approved installer covered by a service-desk request and the allowlist.",
+                  "false_positive": "The rule matched a program that is not actually located in a Downloads folder (parsing issue)."},
+        documentation=("File name, path and SHA256", "Threat intelligence verdict and source", "Child processes and connections",
+                       "Approval record or its absence"),
+        mitre=("T1204.002", "T1053.005"),
+        az_summary="Yüklənmiş faylın SHA256 hash-ını Threat Intelligence ilə yoxla, təsdiqlənmiş sorğu (service-desk request) olub-olmadığını, faylın yaratdığı child process-ləri (məs. scheduled task) və şəbəkə bağlantılarını araşdır.",
+    ),
 )
 
 BY_KEY = {p.key: p for p in PLAYBOOKS}

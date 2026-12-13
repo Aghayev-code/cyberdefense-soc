@@ -47,6 +47,17 @@ import type {
   OrganizationInfo,
   ProfileSetup,
   SessionInfo,
+  CheckResult,
+  LabDataset,
+  LabResult,
+  LabRule,
+  MitreTechniqueRow,
+  Performance,
+  ScenarioDetail,
+  ScenarioRunOut,
+  ScenarioSummary,
+  TopicDetail,
+  TopicSummary,
 } from './types'
 
 export class ApiError extends Error {
@@ -257,4 +268,17 @@ export const api = {
     request<ShiftRecord>('/shifts/current/end', { method: 'POST', body: { handover_notes, handover_to } }),
   acknowledgeHandover: (id: string) => request<ShiftRecord>(`/shifts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }),
   shifts: (scope: 'mine' | 'all') => request<{ items: ShiftRecord[] }>(`/shifts?scope=${scope}`),
+  // Phase 7
+  scenarios: () => request<{ items: ScenarioSummary[] }>('/scenarios'),
+  scenario: (key: string) => request<ScenarioDetail>(`/scenarios/${encodeURIComponent(key)}`),
+  startScenario: (key: string) => request<{ created: boolean; run: ScenarioRunOut }>(`/scenarios/${encodeURIComponent(key)}/start`, { method: 'POST' }),
+  topics: () => request<{ pass_ratio: number; xp_per_topic: number; items: TopicSummary[] }>('/learning/topics'),
+  topic: (key: string) => request<TopicDetail>(`/learning/topics/${encodeURIComponent(key)}`),
+  submitCheck: (key: string, answers: Record<string, number>) =>
+    request<CheckResult>(`/learning/topics/${encodeURIComponent(key)}/check`, { method: 'POST', body: { answers } }),
+  labMeta: () => request<{ datasets: LabDataset[]; rules: LabRule[] }>('/detection/lab/datasets'),
+  labRun: (body: { rule_id: string; dataset: string; threshold?: number | null; timeframe_seconds?: number | null }) =>
+    request<LabResult>('/detection/lab/run', { method: 'POST', body }),
+  mitreMatrix: () => request<{ tactics: { id: string; name: string }[]; techniques: MitreTechniqueRow[] }>('/mitre/techniques'),
+  performance: () => request<Performance>('/performance/me'),
 }

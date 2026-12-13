@@ -662,6 +662,7 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   evaluation: Evaluation | null
   review: { note: string; at: string; by: UserRef | null } | null
   incident?: { public_id: string; status: string; severity: Severity } | null
+  scenario?: { key: string; title: string; difficulty: Difficulty; run_id: string; tasks: string[] } | null
 }
 
 export interface CorrelationResult {
@@ -824,4 +825,181 @@ export interface ShiftRecord {
   handover_to: UserRef | null
   acknowledged_at: string | null
   acknowledged_by: UserRef | null
+}
+
+// ---------------------------------------------------------------- Phase 7: training and analyst development
+
+export type Difficulty = 'beginner' | 'intermediate' | 'advanced'
+
+export interface ScenarioRunOut {
+  id: string
+  scenario_key: string
+  status: 'in_progress' | 'completed'
+  started_at: string
+  completed_at: string | null
+  events_generated: number
+  alert_id: string | null
+  investigation_id: string | null
+  score: number | null
+  outcome: string | null
+  verdict: Verdict | null
+  duration_seconds: number | null
+}
+
+export interface ScenarioPublic {
+  key: string
+  title: string
+  difficulty: Difficulty
+  xp_multiplier: number
+  background: string
+  background_az: string
+  logs: LogCategory[]
+  tasks: string[]
+  initial_alert_rule: string
+}
+
+export interface ScenarioSummary extends ScenarioPublic {
+  attempts: number
+  completed: number
+  best_score: number | null
+  active_run: ScenarioRunOut | null
+}
+
+export interface ScenarioReview {
+  run_id: string
+  expected_verdict: Verdict
+  escalation_required: boolean
+  your_verdict: Verdict
+  you_escalated: boolean
+  score: number | null
+  outcome: string | null
+  key_points: string[]
+  explanation: { en: string; az: string }
+  expected_timeline: string[]
+  expected_evidence: string[]
+  mentor_feedback_az: string
+  common_mistakes_az: string[]
+  techniques: MitreTechnique[]
+}
+
+export interface ScenarioDetail extends ScenarioPublic {
+  runs: ScenarioRunOut[]
+  review: ScenarioReview | null
+}
+
+export interface TopicStatus {
+  attempts: number
+  passed: boolean
+  best: { correct: number; total: number } | null
+}
+
+export interface TopicSummary extends TopicStatus {
+  key: string
+  title: string
+  title_az: string
+  summary: string
+  questions: number
+}
+
+export interface TopicDetail extends TopicStatus {
+  key: string
+  title: string
+  title_az: string
+  summary: string
+  sections: { heading: string; body: string }[]
+  terms: { term: string; definition: string }[]
+  examples: { label: string; description: string; path: string }[]
+  questions: { id: string; text: string; options: string[] }[]
+  nav: { previous: string | null; next: string | null }
+  history: { correct: number; total: number; passed: boolean; created_at: string }[]
+}
+
+export interface CheckResult {
+  correct: number
+  total: number
+  passed: boolean
+  xp_awarded: number
+  results: { id: string; chosen: number | null; correct_option: number; is_correct: boolean; explanation: string }[]
+}
+
+export interface LabDataset { key: string; name: string; description: string; hours: number; intensity: string }
+
+export interface LabRule {
+  rule_id: string
+  title: string
+  category: LogCategory
+  enabled: boolean
+  threshold: number
+  timeframe_seconds: number
+  logic: string
+  aggregation: { func: string; field: string | null; group_by: string[]; op: string }
+}
+
+export interface LabEvent {
+  public_id: string
+  timestamp: string
+  event_code: string | null
+  action: string | null
+  status: string | null
+  username: string | null
+  hostname: string | null
+  source_ip: string | null
+  destination_ip: string | null
+  destination_port: number | null
+  process_name: string | null
+  command_line: string | null
+  url: string | null
+  http_status: number | null
+  bytes_out: number | null
+  message: string | null
+  label: 'malicious' | 'benign'
+}
+
+export interface LabResult {
+  rule: { rule_id: string; title: string; category: LogCategory; logic: string; stored_threshold: number; stored_timeframe_seconds: number }
+  dataset: string
+  events_examined: number
+  events_matching_selection: number
+  threshold: number
+  timeframe_seconds: number
+  tuned: boolean
+  confusion: { tp: number; fp: number; fn: number; tn: number }
+  out_of_scope_malicious: number
+  precision: number | null
+  recall: number | null
+  f1: number | null
+  alerts: { group: string[]; events: number; value: number; first_seen: string; last_seen: string; classification: 'true_positive' | 'false_positive' | 'mixed'; background_events: number; patterns: string[] }[]
+  samples: { tp: LabEvent[]; fp: LabEvent[]; fn: LabEvent[]; tn: LabEvent[] }
+}
+
+export interface MitreTechniqueRow extends MitreTechnique {
+  rules: { rule_id: string; title: string; enabled: boolean }[]
+  alert_count: number
+  recent_alerts: { public_id: string; title: string; severity: Severity; status: string; created_at: string }[]
+  scenarios: { key: string; title: string; difficulty: Difficulty }[]
+}
+
+export interface Performance {
+  xp: number
+  level: { level: number; name: string; floor: number; next_at: number | null; next_name: string | null; progress: number }
+  levels: { floor: number; name: string }[]
+  streak: { current: number; longest: number; active_today: boolean }
+  investigations: {
+    completed: number
+    graded: number
+    correct: number
+    accuracy: number | null
+    average_score: number | null
+    average_duration_seconds: number | null
+    escalation_quality: number | null
+    escalation_breakdown: { correct: number; missed: number; unnecessary: number }
+    components: { classification: number | null; evidence: number | null; justification: number | null }
+    outcomes: Record<string, number>
+    recent: { id: string; submitted_at: string; score: number | null; outcome: string | null; verdict: Verdict | null; duration_seconds: number | null }[]
+  }
+  reports: { finalized: number; average_quality: number | null }
+  learning: { topics_total: number; topics_passed: number; attempts: number; progress: number | null }
+  scenarios: { total: number; completed: number; attempts: number }
+  ledger: { source_type: 'investigation' | 'report' | 'learning'; source_ref: string; points: number; reason: string; occurred_at: string }[]
+  rules: string[]
 }

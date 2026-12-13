@@ -11,7 +11,7 @@ from datetime import datetime
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Column, Float, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import JSON, Boolean, Column, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import AlertStatus, IncidentStatus, InvestigationStatus
@@ -356,3 +356,56 @@ class Shift(Base):
     analyst = relationship("User", foreign_keys=[analyst_id])
     handover_to = relationship("User", foreign_keys=[handover_to_id])
     acknowledged_by = relationship("User", foreign_keys=[acknowledged_by_id])
+
+
+class ScenarioRun(Base):
+    """One attempt by an analyst at a training scenario (Phase 7)."""
+
+    __tablename__ = "scenario_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(20), unique=True, default=_pid("RUN"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    scenario_key: Mapped[str] = mapped_column(String(16), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="in_progress", index=True)  # in_progress | completed
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), nullable=True)
+    investigation_id: Mapped[int | None] = mapped_column(ForeignKey("investigations.id", ondelete="SET NULL"), nullable=True)
+    simulation_id: Mapped[int | None] = mapped_column(ForeignKey("simulated_activities.id", ondelete="SET NULL"), nullable=True)
+    events_generated: Mapped[int] = mapped_column(Integer, default=0)
+
+    user = relationship("User")
+    alert = relationship("Alert")
+    investigation = relationship("Investigation")
+
+
+class LearningAttempt(Base):
+    """A submitted knowledge check for one Learning Center topic, graded on the server."""
+
+    __tablename__ = "learning_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    topic_key: Mapped[str] = mapped_column(String(32), index=True)
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    correct: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class XpEntry(Base):
+    """XP ledger: one row per piece of evaluated work. XP is never awarded for clicks or speed."""
+
+    __tablename__ = "xp_ledger"
+    __table_args__ = (UniqueConstraint("user_id", "source_type", "source_ref", name="uq_xp_source"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source_type: Mapped[str] = mapped_column(String(24))      # investigation | report | learning
+    source_ref: Mapped[str] = mapped_column(String(40))       # public id or topic key
+    points: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(200))
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime)  # when the work was done
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

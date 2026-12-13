@@ -11,8 +11,8 @@ tests pass. If a run is interrupted, resume from the first phase not marked done
 | 4 | Alert queue, priority, SLA, assignment, lifecycle | done |
 | 5 | Investigation workspace (11 panels), evidence chain of custody, playbooks, threat intel, mentor evaluation | done |
 | 6 | Incidents, case management, PDF reports, shift management | done |
-| 7 | Scenarios (10), Detection Rule Testing Lab, MITRE page, Learning Center, performance/XP | in progress |
-| 8 | Integration, security review, performance, QA, UI refinement, final summary | pending |
+| 7 | Scenarios (10), Detection Rule Testing Lab, MITRE page, Learning Center, performance/XP | done |
+| 8 | Integration, security review, performance, QA, UI refinement, final summary | in progress |
 
 ## Verification commands
 - Backend: `cd backend && .venv/bin/python -m pytest -q`

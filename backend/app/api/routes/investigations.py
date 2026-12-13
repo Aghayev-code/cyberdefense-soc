@@ -16,12 +16,14 @@ from app.core.time import utcnow
 from app.db.session import get_db
 from app.detection import mitre
 from app.investigation import intel, playbooks
-from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ThreatIndicator, User
+from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ScenarioRun, ThreatIndicator, User
+from app.simulation.scenarios import BY_KEY as SCENARIO_BY_KEY
 from app.schemas.common import StrictModel
 from app.schemas.logs import EventSummary
 from app.services import alerts as alert_svc
 from app.services import audit
 from app.services import incidents as incident_svc
+from app.services import scenarios as scenario_svc
 from app.services import investigations as svc
 
 router = APIRouter(tags=["investigations"])
@@ -124,6 +126,7 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "destination_info": _endpoint(db, ip=alert.entity_dst_ip),
         "host_info": _endpoint(db, host=alert.entity_host),
         "submission": None, "evaluation": None, "review": None, "incident": None,
+        "scenario": _scenario_ref(db, inv),
     }
     if submitted:
         out["submission"] = {"verdict": inv.verdict, "justification": inv.justification, "escalate": inv.escalate,
@@ -139,6 +142,15 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- investigations
+
+def _scenario_ref(db: Session, inv: Investigation) -> dict[str, Any] | None:
+    """The training scenario this investigation belongs to (public catalogue fields only)."""
+    run = db.scalar(select(ScenarioRun).where(ScenarioRun.investigation_id == inv.id))
+    if run is None or run.scenario_key not in SCENARIO_BY_KEY:
+        return None
+    s = SCENARIO_BY_KEY[run.scenario_key]
+    return {"key": s.key, "title": s.title, "difficulty": s.difficulty, "run_id": run.public_id, "tasks": list(s.tasks)}
+
 
 @router.get("/investigations")
 def list_investigations(
@@ -396,6 +408,10 @@ def submit(public_id: str, body: SubmitBody, request: Request,
         raise api_error(e.status, e.code, e.message)
     _audit(db, request, user, Act.SUBMIT, public_id, {"verdict": body.verdict, "escalate": body.escalate, "score": ev["total"],
                                                        "outcome": ev["outcome"]})
+    run = scenario_svc.on_investigation_submitted(db, inv)
+    if run is not None:
+        audit.record(db, action="scenario.complete", outcome="success", request=request, actor=user, target_type="scenario_run",
+                     target_id=run.public_id, details={"scenario": run.scenario_key, "investigation": public_id})
     incident = incident_svc.on_investigation_submitted(db, inv, user)
     if incident is not None:
         audit.record(db, action="incident.create", outcome="success", request=request, actor=user, target_type="incident",

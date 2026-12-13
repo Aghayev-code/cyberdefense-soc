@@ -70,6 +70,12 @@ export function InvestigationWorkspacePage() {
         </div>
       </div>
       {!ws.can_edit && !submitted && <Callout tone="info" className="mt-3">Read-only: this investigation belongs to {ws.analyst?.full_name}.</Callout>}
+      {ws.scenario && (
+        <Callout tone="info" className="mt-3" title={`Training scenario ${ws.scenario.key}: ${ws.scenario.title}`}>
+          {submitted ? <>Submitted. <Link to={`/learning/scenarios/${ws.scenario.key}#answer-key`} className="underline">Open the scenario debrief</Link> for the answer key and mentor feedback.</>
+            : <>Tasks: {ws.scenario.tasks.join(' · ')}. The answer key is revealed after you submit.</>}
+        </Callout>
+      )}
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[190px_1fr]">
         <nav aria-label="Investigation sections" className="hidden xl:block">

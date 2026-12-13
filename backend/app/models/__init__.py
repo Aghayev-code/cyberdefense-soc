@@ -14,7 +14,10 @@ from app.models.soc import (
     IncidentUpdate,
     Investigation,
     Report,
+    LearningAttempt,
+    ScenarioRun,
     Shift,
+    XpEntry,
     alert_events,
 )
 from app.models.user import User, UserSession
@@ -25,7 +28,10 @@ __all__ = [
     "CaseEntry",
     "IncidentUpdate",
     "Report",
+    "LearningAttempt",
+    "ScenarioRun",
     "Shift",
+    "XpEntry",
     "AlertActivity",
     "Asset",
     "CustodyEntry",
