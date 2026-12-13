@@ -126,7 +126,7 @@ export function OverviewPage() {
 
       {data && !noData && (
         <>
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
             <ChartCard
               className="xl:col-span-2"
               title="Event volume"
@@ -149,7 +149,7 @@ export function OverviewPage() {
             <SeverityCard data={data} />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
             <ChartCard
               className="xl:col-span-2"
               title="Alert trend"
@@ -170,7 +170,7 @@ export function OverviewPage() {
             </Card>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
             <Card
               className="xl:col-span-2"
               title="Recent security events"

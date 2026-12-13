@@ -328,8 +328,8 @@ export function OnboardingPage() {
         <>
           <StepHeader eyebrow="Ready" title="Onboarding complete" />
           <p className="text-sm leading-relaxed text-fg-muted">
-            Your profile is set up. The SOC console is being rolled out in phases:
-            modules that are not yet available are clearly labelled with the phase in which they arrive.
+            Your profile is set up. Start with the Learning Center and your first guided scenario, or go straight to the
+            alert queue. Everything you do is recorded and feeds My Performance.
           </p>
           <ul className="mt-4 space-y-1.5 text-sm">
             {steps.map((s) => (

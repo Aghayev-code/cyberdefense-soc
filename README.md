@@ -4,10 +4,10 @@ A simulated Security Operations Center in which you work as a **Junior SOC Analy
 under the mentorship of **Michael Carter, Senior SOC Analyst**. All data is synthetic or
 authorized lab data; the platform performs defensive analysis only.
 
-> **Build status: Phase 2 of 8 complete** — foundation, authentication, onboarding, profile,
-> SOC Overview dashboard and Log Explorer (ingestion, normalization, search, Windows Event ID reference).
-> All other console modules are visible in the navigation and clearly labelled with the phase in
-> which they become functional. None of them shows simulated data.
+> **Build status: complete (Phases 1–8).** All fourteen console modules work end to end on a
+> SQLite database: log ingestion, detection, alert triage, investigation with mentor evaluation,
+> incidents, cases, PDF reports, shift handover, ten guided scenarios, a detection testing lab,
+> a MITRE ATT&CK reference, a Learning Center in Azerbaijani and performance tracking.
 
 ## Architecture
 
@@ -15,29 +15,35 @@ authorized lab data; the platform performs defensive analysis only.
 backend/                 Python 3.12+ · FastAPI · SQLAlchemy 2 · Pydantic v2 · Alembic · SQLite
   app/core/              config (env vars), security (Argon2id, password policy), roles & permissions
   app/db/                engine/session, declarative base, UTC datetime type
-  app/models/            User, UserSession, OnboardingStepCompletion, AuditLog,
-                         IngestionBatch, IngestionError, Event, Alert, Investigation, Incident
+  app/models/            users & sessions, onboarding, audit, logs/events, detection rules & runs,
+                         simulated activity (hidden ground truth), alerts, investigations, evidence &
+                         custody, incidents, cases, reports, shifts, scenario runs, learning attempts, XP ledger
   app/ingestion/         readers (JSON/CSV/text), timestamp parsing, per-source normalizers,
                          pipeline, lab traffic generator, synthetic sample datasets
+  app/detection/         Sigma-inspired rule parser and engine, 11 native rules, MITRE ATT&CK catalogue,
+                         Detection Rule Testing Lab (in-memory labeled datasets)
+  app/simulation/        activity patterns with ground truth, injection, the ten training scenarios
+  app/investigation/     playbooks, lab threat intelligence, mentor explanations
+  app/reporting/         dependency-free PDF writer
+  app/training/          Learning Center topics and knowledge checks
   app/reference/         Windows Event ID reference content (EN + AZ)
   app/schemas/           request/response models (strict: unknown fields rejected)
-  app/services/          auth/session lifecycle, onboarding flow, audit trail, organization data,
-                         event search & facets, dashboard metrics
+  app/services/          auth, onboarding, audit, events, dashboard, alerts/SLA, investigations &
+                         evaluation, incidents & cases, reports, shifts, scenarios, performance
   app/api/               dependencies (auth gates, require_permission) and routers
   app/manage.py          CLI: seed-demo, create-user
-  alembic/               database migrations
-  scripts/build_samples.py  regenerates the deterministic sample datasets
+  alembic/               database migrations (one per phase, reversible)
   tests/                 pytest suite
 frontend/                React 19 · TypeScript · Vite · Tailwind CSS v4 · React Router
   src/auth/              session context and routing gates
-  src/components/        UI kit, layout shell, profile widgets, charts, Log Explorer tabs
-  src/config/            14-module navigation registry (with phase scheduling)
+  src/components/        UI kit, layout shell, charts, logs, alerts, rules, investigation and case widgets
+  src/config/            navigation registry, labels and tones
   src/content/           onboarding copy (English UI, Azerbaijani mentor explanations)
-  src/pages/             login, password change, onboarding, overview, profile, module pages
+  src/pages/             one page per console module plus detail pages
   src/test/              Vitest + Testing Library tests
 ```
 
-The SOC data lifecycle the later phases implement:
+The SOC data lifecycle the platform implements:
 `Raw Log → Normalized Event → Detection Rule → Alert → Investigation → Incident → Case → Report`
 
 ## Security design
@@ -50,6 +56,9 @@ The SOC data lifecycle the later phases implement:
 - **Authorization**: roles are `junior_analyst`, `senior_analyst`, `soc_manager` and `admin`, each mapped to fine-grained permissions. Work endpoints in later phases use `require_permission(...)`, which also requires completed onboarding. Denials are audited.
 - **Audit trail**: logins, failures, lockouts, password changes, session revocations, profile changes and onboarding progress are written to `audit_logs`.
 - **Input validation**: strict Pydantic schemas. Users cannot change their role, email or title through the profile API.
+- **Answer keys stay on the server**: the expected verdict, escalation decision, key facts, scenario timeline and mentor feedback are stored in backend tables or modules that ordinary API responses never serialize. They are returned only after the investigation is submitted, and the grading itself runs on the server. A test checks every relevant GET endpoint for leaks while a scenario is open (`tests/test_phase8.py`).
+- **Data isolation**: juniors only see their own investigations; scenario runs, knowledge-check attempts and XP are per user. Starting scenarios is limited to 6 per hour per analyst, because each start writes synthetic events.
+- **Defensive content only**: scenario "attacks" are text records with documentation-range IPs (RFC 5737) and harmless marker strings. Nothing is executed, scanned or fetched; the Testing Lab parses and compares records in memory.
 - **Secrets and config**: all configuration comes from environment variables (`backend/.env.example`). There are no hardcoded credentials, and demo seeding is refused when `APP_ENV=production`.
 
 ## Running locally
@@ -345,8 +354,46 @@ weakest rubric area.
 
 ```bash
 cd backend && source .venv/bin/activate && python -m pytest -q
-cd frontend && npm test && npm run typecheck && npm run build
+cd frontend && npm run typecheck && npm test && npm run lint && npm run build
 ```
+
+Results at the end of Phase 8:
+- backend: 186 pytest tests pass;
+- frontend: 44 Vitest tests pass (one test is skipped on purpose: it only applies while some modules are still scheduled);
+- type check, lint (no errors) and production build all pass.
+
+Every phase was also exercised in a real browser with Playwright against the running backend. A
+final sweep visited every page as both demo users at desktop and phone widths and found no console
+errors, server errors, placeholders or horizontal overflow. `npm audit` and `pip-audit` report no
+known vulnerabilities.
+
+## Known limitations
+
+- **SQLite** is right for a single-instance lab. Detection loads a log source's events into memory
+  for each run. Measured with about 87k events: generating and ingesting a
+  lab batch takes 3–5 s, the dashboard answers in under 250 ms and event search in under 50 ms, but it is not built for production
+  volumes.
+- **No real-time push**: pages refresh on load or when you click Refresh; there are no WebSockets.
+- **The mentor is rule-based**: Michael Carter's evaluation uses a transparent rubric against each
+  scenario's server-side ground truth, not a language model. Free-text justifications are checked for
+  named entities, length, evidence citations and ATT&CK references, not for meaning.
+- **Uploads are not graded**: alerts raised on uploaded files have no answer key, so only evidence and
+  justification are assessed.
+- **The PDF writer** uses the standard PDF fonts, so Azerbaijani-specific letters are transliterated
+  in PDFs (they display correctly in the web UI).
+- **Single organisation, no SSO/MFA**: authentication is local accounts with Argon2id; there is no
+  multi-tenant separation.
+- **Training-aware Testing Lab**: lab datasets include the scenario patterns, so a determined learner
+  could study the lab before a scenario. The lab shows labels only, never scenario answer keys.
+
+## Next steps
+
+1. PostgreSQL with incremental (streaming) detection and a background job queue for ingestion.
+2. Live updates for the alert queue and incidents (Server-Sent Events).
+3. SSO/OIDC and MFA for analyst accounts; per-team tenancy.
+4. Instructor views: cohort dashboards, assigning scenarios, reviewing submissions at scale.
+5. More scenarios (lateral movement, phishing mailbox triage, cloud audit logs) and randomized variants of each.
+6. An embeddable Unicode font for PDFs, so Azerbaijani letters are not transliterated.
 
 ## Phase plan
 
@@ -359,4 +406,4 @@ cd frontend && npm test && npm run typecheck && npm run build
 | 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | **Done** |
 | 6 | Incidents, case management, reports (PDF), shift management | **Done** |
 | 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | **Done** |
-| 8 | Integration, security review, performance, QA, UI refinement | Planned |
+| 8 | Integration, security review, performance, QA, UI refinement | **Done** |

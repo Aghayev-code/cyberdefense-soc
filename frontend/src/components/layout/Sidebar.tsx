@@ -51,7 +51,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </div>
       <div className="border-t border-line px-4 py-3 text-[11px] leading-relaxed text-fg-subtle">
-        Build phase {CURRENT_PHASE} of 8 · Modules tagged <span className="font-mono">P#</span> are scheduled for later phases.
+        {MODULES.every(isAvailable)
+          ? <>Isolated training lab · synthetic data only</>
+          : <>Build phase {CURRENT_PHASE} of 8 · Modules tagged <span className="font-mono">P#</span> are scheduled for later phases.</>}
       </div>
     </nav>
   )

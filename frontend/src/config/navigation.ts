@@ -147,7 +147,7 @@ export const MODULES: ModuleDefinition[] = [
       'At least eight rules (failed logins, password spraying, PowerShell, privileged activity, outbound connections, lockouts, web requests, data transfer)',
       'Thresholds, time windows, enable/disable, false positive notes',
       'Sigma-inspired rule definitions, distinguished from native rules',
-      'Detection Rule Testing Lab with precision and recall (Phase 7)',
+      'Detection Rule Testing Lab with precision and recall',
     ],
     workflowStage: 'Normalized Event → Detection Rule → Alert',
   },
@@ -270,7 +270,7 @@ export const MODULE_GROUPS = [
 ] as const
 
 /** Build phase currently delivered. */
-export const CURRENT_PHASE = 7
+export const CURRENT_PHASE = 8
 
 export function isAvailable(m: ModuleDefinition): boolean {
   return m.phase <= CURRENT_PHASE

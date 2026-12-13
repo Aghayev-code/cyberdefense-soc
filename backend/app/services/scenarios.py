@@ -25,6 +25,10 @@ from app.simulation.patterns import PATTERNS
 from app.simulation.scenarios import BY_KEY, SCENARIOS, Scenario
 
 
+# Each start writes a few hundred synthetic events; cap starts so the lab database stays manageable.
+MAX_STARTS_PER_HOUR = 6
+
+
 class ScenarioError(Exception):
     def __init__(self, code: str, message: str, status: int = 409):
         super().__init__(message)
@@ -41,6 +45,11 @@ def start(db: Session, settings: Settings, user: User, scenario: Scenario) -> tu
     existing = active_run(db, user, scenario.key)
     if existing:
         return existing, False
+    recent = db.scalar(select(func.count()).select_from(ScenarioRun).where(
+        ScenarioRun.user_id == user.id, ScenarioRun.started_at >= utcnow() - timedelta(hours=1))) or 0
+    if recent >= MAX_STARTS_PER_HOUR:
+        raise ScenarioError("too_many_runs", f"You can start at most {MAX_STARTS_PER_HOUR} scenario runs per hour. "
+                                             "Finish an open investigation first.", 429)
     rule = db.scalar(select(DetectionRule).where(DetectionRule.rule_id == scenario.rule_id))
     if rule is not None and not rule.enabled:
         raise ScenarioError("rule_disabled", f"Detection rule {scenario.rule_id} is disabled, so this scenario cannot raise its alert. "
