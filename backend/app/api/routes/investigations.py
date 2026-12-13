@@ -16,11 +16,12 @@ from app.core.time import utcnow
 from app.db.session import get_db
 from app.detection import mitre
 from app.investigation import intel, playbooks
-from app.models import Alert, Event, EvidenceItem, Investigation, ThreatIndicator, User
+from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ThreatIndicator, User
 from app.schemas.common import StrictModel
 from app.schemas.logs import EventSummary
 from app.services import alerts as alert_svc
 from app.services import audit
+from app.services import incidents as incident_svc
 from app.services import investigations as svc
 
 router = APIRouter(tags=["investigations"])
@@ -122,13 +123,15 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "source_info": _endpoint(db, ip=alert.entity_src_ip, host=None if alert.entity_src_ip else alert.entity_host),
         "destination_info": _endpoint(db, ip=alert.entity_dst_ip),
         "host_info": _endpoint(db, host=alert.entity_host),
-        "submission": None, "evaluation": None, "review": None,
+        "submission": None, "evaluation": None, "review": None, "incident": None,
     }
     if submitted:
         out["submission"] = {"verdict": inv.verdict, "justification": inv.justification, "escalate": inv.escalate,
                              "escalation_reason": inv.escalation_reason, "submitted_at": inv.submitted_at,
                              "duration_seconds": inv.duration_seconds}
         out["evaluation"] = inv.evaluation
+        inc = db.scalar(select(Incident).where(Incident.investigation_id == inv.id))
+        out["incident"] = {"public_id": inc.public_id, "status": inc.status, "severity": inc.severity} if inc else None
         if inv.review_note:
             reviewer = db.get(User, inv.reviewed_by_id) if inv.reviewed_by_id else None
             out["review"] = {"note": inv.review_note, "at": inv.reviewed_at, "by": _user_ref(reviewer)}
@@ -393,10 +396,11 @@ def submit(public_id: str, body: SubmitBody, request: Request,
         raise api_error(e.status, e.code, e.message)
     _audit(db, request, user, Act.SUBMIT, public_id, {"verdict": body.verdict, "escalate": body.escalate, "score": ev["total"],
                                                        "outcome": ev["outcome"]})
+    incident = incident_svc.on_investigation_submitted(db, inv, user)
+    if incident is not None:
+        audit.record(db, action="incident.create", outcome="success", request=request, actor=user, target_type="incident",
+                     target_id=incident.public_id, details={"investigation": public_id, "severity": incident.severity})
     db.commit()
-    from app.services.incidents import on_investigation_submitted  # Phase 6 hook (no-op before then)
-
-    on_investigation_submitted(db, inv, user)
     return _respond(db, public_id, user)
 
 

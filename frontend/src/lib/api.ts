@@ -25,6 +25,16 @@ import type {
   SlaPolicyOut,
   CorrelationResult,
   IntelIndicator,
+  AlertRef,
+  CaseDetail,
+  CaseSummary,
+  IncidentDetail,
+  IncidentStatus,
+  IncidentSummary,
+  ReportDetail,
+  ReportSummary,
+  ShiftRecord,
+  ShiftStats,
   IntelLookup,
   InvestigationSummary,
   InvestigationWorkspace,
@@ -207,4 +217,44 @@ export const api = {
 
   windowsEventReference: () =>
     request<{ disclaimer: { en: string; az: string }; events: WindowsEventRef[] }>('/reference/windows-events'),
+
+  // Phase 6
+  incidents: (status: string, q = '') => request<{ items: IncidentSummary[]; counts: Record<IncidentStatus, number> }>(`/incidents?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+  incident: (id: string) => request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`),
+  incidentStatus: (id: string, status: IncidentStatus, note: string) =>
+    request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status, note } }),
+  incidentUpdate: (id: string, kind: 'note' | 'containment', text: string) =>
+    request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}/updates`, { method: 'POST', body: { kind, text } }),
+  editIncident: (id: string, body: Partial<{ severity: Severity; owner_id: string | null; impact: string; description: string; affected_hosts: string[]; affected_users: string[] }>) =>
+    request<IncidentDetail>(`/incidents/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  cases: (status: 'open' | 'closed' | 'all', mine: boolean, q = '') =>
+    request<{ items: CaseSummary[] }>(`/cases?status=${status}&mine=${mine}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+  case: (id: string) => request<CaseDetail>(`/cases/${encodeURIComponent(id)}`),
+  createCase: (body: { title: string; description: string; severity?: Severity | null; alert_ids: string[]; incident_ids: string[] }) =>
+    request<CaseDetail>('/cases', { method: 'POST', body }),
+  editCase: (id: string, body: Partial<{ title: string; description: string; severity: Severity; status: 'open' | 'in_progress' | 'pending_review' }>) =>
+    request<CaseDetail>(`/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  linkCase: (id: string, body: { alert_ids?: string[]; incident_ids?: string[]; evidence_ids?: string[] }) =>
+    request<CaseDetail>(`/cases/${encodeURIComponent(id)}/links`, { method: 'POST', body }),
+  unlinkCase: (id: string, kind: 'alert' | 'incident' | 'evidence', publicId: string, reason: string) =>
+    request<CaseDetail>(`/cases/${encodeURIComponent(id)}/unlink`, { method: 'POST', body: { kind, public_id: publicId, reason } }),
+  caseNote: (id: string, text: string) => request<CaseDetail>(`/cases/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { text } }),
+  closeCase: (id: string, verdict: Verdict, assessment: string) =>
+    request<CaseDetail>(`/cases/${encodeURIComponent(id)}/close`, { method: 'POST', body: { verdict, assessment } }),
+  reopenCase: (id: string, reason: string) => request<CaseDetail>(`/cases/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { reason } }),
+  caseLinkOptions: (q = '') =>
+    request<{ alerts: AlertRef[]; incidents: { public_id: string; title: string; severity: Severity; status: IncidentStatus }[] }>(`/cases-link-options${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  reports: (scope: 'mine' | 'all') => request<{ items: ReportSummary[] }>(`/reports?scope=${scope}`),
+  report: (id: string) => request<ReportDetail>(`/reports/${encodeURIComponent(id)}`),
+  createReport: (body: { case_id?: string; incident_id?: string; title?: string }) => request<ReportDetail>('/reports', { method: 'POST', body }),
+  updateReport: (id: string, body: { title?: string; sections?: Record<string, string> }) =>
+    request<ReportDetail>(`/reports/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  finalizeReport: (id: string) => request<ReportDetail>(`/reports/${encodeURIComponent(id)}/finalize`, { method: 'POST' }),
+  reportPdfUrl: (id: string) => `/api/reports/${encodeURIComponent(id)}/pdf`,
+  currentShift: () => request<{ shift: ShiftRecord | null; live: ShiftStats | null; handover: ShiftRecord | null; now: string }>('/shifts/current'),
+  startShift: (hours: number) => request<{ shift: ShiftRecord | null; live: ShiftStats | null; handover: ShiftRecord | null; now: string }>('/shifts/start', { method: 'POST', body: { hours } }),
+  endShift: (handover_notes: string, handover_to: string | null) =>
+    request<ShiftRecord>('/shifts/current/end', { method: 'POST', body: { handover_notes, handover_to } }),
+  acknowledgeHandover: (id: string) => request<ShiftRecord>(`/shifts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }),
+  shifts: (scope: 'mine' | 'all') => request<{ items: ShiftRecord[] }>(`/shifts?scope=${scope}`),
 }

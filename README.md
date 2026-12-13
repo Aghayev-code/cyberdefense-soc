@@ -243,6 +243,43 @@ IPs, domains and sample SHA-256 values (malicious C2, suspicious scanners, benig
 DNS). There are no external lookups. A lookup also reports sightings in the ingested logs. Seniors
 (`intel:manage`) can add indicators and deactivate or reactivate them with an audited reason.
 
+## Incidents, cases, reports and shifts (Phase 6)
+
+**Incidents** are raised automatically when an investigation is submitted with an escalation. The
+incident takes its severity from the alert (at least *high* for P1 alerts), the affected hosts and
+accounts from the evidence, and the techniques from the analyst's ATT&CK mapping. Lifecycle:
+Active → Contained → Resolved → Closed (and Reopen). Senior analysts (`incidents:manage`) drive the
+lifecycle, record containment actions, assign an owner and edit the impact. Any analyst can add notes.
+Resolving needs a resolution summary of at least 30 characters, and it resolves the escalated alerts
+behind the incident. Every change is appended to the incident timeline and the audit log.
+
+**Cases** group alerts, incidents and evidence: ID, title, description, severity (automatic or set),
+status (Open, In progress, Pending review, Closed), owner, linked records, attached evidence (from the
+linked investigations, with their SHA-256), an append-only timeline with notes, and a final assessment.
+Closing requires a verdict and an assessment of at least 50 characters. Only the owner or a senior
+analyst can change a case, while anyone can add notes. Seniors can reopen a closed case.
+
+**Reports** (`/reports`) are written for one case or one incident and have ten sections: Executive
+Summary, Incident Overview, Detection Details, Investigation Timeline, Evidence, Analysis, MITRE
+ATT&CK Mapping, Impact Assessment, Final Verdict and Recommended Actions. Six sections are written by
+the analyst (autosaved). The factual parts (alerts, timeline, evidence with hashes, techniques,
+affected assets and accounts, recorded verdicts) are assembled from the database. The editor scores
+report quality out of 100 against concrete checks: each section written, outcome stated in the
+summary, at least two evidence IDs cited in the analysis, an affected host or account named in the
+impact, a verdict consistent with the investigation, and at least three recommended actions.
+Finalizing freezes the facts and records the SHA-256 of the PDF.
+
+The PDF comes from a small built-in writer (`backend/app/reporting/pdf.py`) using the standard PDF
+fonts, so no extra dependency is needed. It uses A4 pages, a running header marking the lab
+environment and DRAFT/FINAL, and "Page X of Y" footers. Characters outside Windows-1252, such as the
+Azerbaijani ə/ş/ğ/ı, are transliterated in the PDF.
+
+**Shift management** (`/shifts`). Start a shift (4–12 h), see live shift statistics computed from your
+recorded actions (alerts acknowledged, investigations started and submitted, escalations, incidents,
+reports), your open alerts, pending investigations and the current queue. End the shift with
+handover notes (at least 30 characters) and optionally a named recipient. The summary is frozen with
+the shift. The next analyst sees the latest handover and acknowledges it, which is audited.
+
 ## Tests
 
 ```bash
@@ -259,6 +296,6 @@ cd frontend && npm test && npm run typecheck && npm run build
 | 3 | Python detection engine, 10 rules, Sigma-inspired definitions and import | **Done** |
 | 4 | Alert queue, priority model, SLA, assignment, lifecycle | **Done** |
 | 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | **Done** |
-| 6 | Incidents, case management, reports (PDF), shift management | Planned |
+| 6 | Incidents, case management, reports (PDF), shift management | **Done** |
 | 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | Planned |
 | 8 | Integration, security review, performance, QA, UI refinement | Planned |

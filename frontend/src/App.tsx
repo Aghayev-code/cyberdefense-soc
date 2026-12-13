@@ -4,8 +4,12 @@ import { AppShell } from './components/layout/AppShell'
 import { MODULES } from './config/navigation'
 import { AlertDetailPage } from './pages/AlertDetailPage'
 import { AlertQueuePage } from './pages/AlertQueuePage'
+import { CaseDetailPage } from './pages/CaseDetailPage'
+import { CasesPage } from './pages/CasesPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DetectionRulesPage } from './pages/DetectionRulesPage'
+import { IncidentDetailPage } from './pages/IncidentDetailPage'
+import { IncidentsPage } from './pages/IncidentsPage'
 import { InvestigationsPage } from './pages/InvestigationsPage'
 import { InvestigationWorkspacePage } from './pages/InvestigationWorkspacePage'
 import { LogExplorerPage } from './pages/LogExplorerPage'
@@ -16,10 +20,13 @@ import { OnboardingPage } from './pages/OnboardingPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PlaybooksPage } from './pages/PlaybooksPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ReportEditorPage } from './pages/ReportEditorPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { RuleDetailPage } from './pages/RuleDetailPage'
+import { ShiftsPage } from './pages/ShiftsPage'
 import { ThreatIntelPage } from './pages/ThreatIntelPage'
 
-const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel'])
+const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel', '/incidents', '/cases', '/reports', '/shifts'])
 
 export default function App() {
   return (
@@ -65,6 +72,13 @@ export default function App() {
         <Route path="investigations/:investigationId" element={<InvestigationWorkspacePage />} />
         <Route path="playbooks" element={<PlaybooksPage />} />
         <Route path="threat-intel" element={<ThreatIntelPage />} />
+        <Route path="incidents" element={<IncidentsPage />} />
+        <Route path="incidents/:incidentId" element={<IncidentDetailPage />} />
+        <Route path="cases" element={<CasesPage />} />
+        <Route path="cases/:caseId" element={<CaseDetailPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="reports/:reportId" element={<ReportEditorPage />} />
+        <Route path="shifts" element={<ShiftsPage />} />
         {MODULES.filter((m) => !IMPLEMENTED.has(m.path)).map((m) => (
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />
         ))}

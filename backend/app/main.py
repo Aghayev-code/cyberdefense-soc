@@ -7,7 +7,21 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import alerts, auth, dashboard, events, ingestion, investigations, onboarding, profile, rules, system
+from app.api.routes import (
+    alerts,
+    auth,
+    cases,
+    dashboard,
+    events,
+    ingestion,
+    investigations,
+    onboarding,
+    profile,
+    reports,
+    rules,
+    shifts,
+    system,
+)
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 
@@ -81,7 +95,7 @@ def create_app() -> FastAPI:
         )
 
     for router in (system.router, auth.router, profile.router, onboarding.router, ingestion.router, events.router, dashboard.router,
-                   rules.router, alerts.router, investigations.router):
+                   rules.router, alerts.router, investigations.router, cases.router, reports.router, shifts.router):
         app.include_router(router, prefix="/api")
     return app
 

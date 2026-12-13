@@ -661,6 +661,7 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   submission: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason: string | null; submitted_at: string; duration_seconds: number } | null
   evaluation: Evaluation | null
   review: { note: string; at: string; by: UserRef | null } | null
+  incident?: { public_id: string; status: string; severity: Severity } | null
 }
 
 export interface CorrelationResult {
@@ -673,4 +674,154 @@ export interface CorrelationResult {
   by_action: { key: string; count: number }[]
   by_category: { key: string; count: number }[]
   events: (EventSummary & { in_alert: boolean; evidence_id: string | null })[]
+}
+
+// ---------------------------------------------------------------- Phase 6: incidents, cases, reports, shifts
+export type IncidentStatus = 'active' | 'contained' | 'resolved' | 'closed'
+export type CaseStatus = 'open' | 'in_progress' | 'pending_review' | 'closed'
+
+export interface AlertRef {
+  public_id: string
+  title: string
+  severity: Severity
+  priority: Priority
+  status: AlertStatus
+  rule_id: string | null
+  created_at: string
+  resolution: string | null
+  entity_user: string | null
+  entity_host: string | null
+}
+
+export interface InvestigationRef {
+  public_id: string
+  analyst: UserRef | null
+  verdict: Verdict | null
+  escalated: boolean | null
+  submitted_at: string | null
+  status: string
+}
+
+export interface IncidentSummary {
+  public_id: string
+  title: string
+  severity: Severity
+  status: IncidentStatus
+  detected_at: string
+  created_at: string
+  contained_at: string | null
+  resolved_at: string | null
+  closed_at: string | null
+  owner: UserRef | null
+  alert_count: number
+  affected_hosts: string[]
+  affected_users: string[]
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  description: string
+  impact: string
+  resolution_summary: string | null
+  created_by: UserRef | null
+  techniques: MitreTechnique[]
+  investigation: InvestigationRef | null
+  alerts: AlertRef[]
+  updates: { kind: string; from_status: string | null; to_status: string | null; note: string; details: Record<string, unknown>; created_at: string; actor: UserRef | null }[]
+  cases: { public_id: string; title: string; status: CaseStatus }[]
+  reports: { public_id: string; title: string; status: 'draft' | 'final' }[]
+  transitions: IncidentStatus[]
+}
+
+export interface CaseSummary {
+  public_id: string
+  title: string
+  severity: Severity
+  status: CaseStatus
+  owner: UserRef | null
+  created_at: string
+  updated_at: string
+  closed_at: string | null
+  alert_count: number
+  incident_count: number
+  evidence_count: number
+  final_verdict: Verdict | null
+}
+
+export interface CaseDetail extends CaseSummary {
+  description: string
+  final_assessment: string | null
+  created_by: UserRef | null
+  closed_by: UserRef | null
+  alerts: AlertRef[]
+  incidents: IncidentSummary[]
+  investigations: InvestigationRef[]
+  evidence: { public_id: string; evidence_type: EvidenceType; description: string; source: string; source_ref: string | null; collected_at: string; collected_by: UserRef | null; sha256: string; investigation: string }[]
+  available_evidence: { public_id: string; evidence_type: EvidenceType; description: string; investigation: string }[]
+  entries: { kind: string; text: string; details: Record<string, unknown>; created_at: string; actor: UserRef | null }[]
+  reports: { public_id: string; title: string; status: 'draft' | 'final'; quality_score: number | null }[]
+  can_edit: boolean
+  can_reopen: boolean
+}
+
+export interface ReportSummary {
+  public_id: string
+  title: string
+  status: 'draft' | 'final'
+  quality_score: number | null
+  created_at: string
+  updated_at: string
+  finalized_at: string | null
+  author: UserRef | null
+  source: { kind: 'case' | 'incident'; public_id: string | null; title: string | null }
+}
+
+export interface ReportFacts {
+  source: { kind: string; public_id: string | null; title: string; severity: Severity | null; status: string | null; description: string; created_at: string | null; closed_at: string | null; owner: string | null; final_verdict: Verdict | null; final_assessment: string | null }
+  alerts: { public_id: string; title: string; rule_id: string; rule_title: string; severity: Severity; priority: Priority; status: string; created_at: string; first_event_at: string | null; last_event_at: string | null; event_count: number; entities: string[]; mitre: string[] }[]
+  incidents: { public_id: string; title: string; severity: Severity; status: IncidentStatus; detected_at: string; created_at: string; contained_at: string | null; resolved_at: string | null; owner: string | null }[]
+  investigations: { public_id: string; analyst: string | null; verdict: Verdict; escalated: boolean; justification: string; submitted_at: string; alert: string }[]
+  evidence: { public_id: string; type: EvidenceType; source: string; source_ref: string | null; description: string; collected_at: string; collected_by: string | null; sha256: string; custody: number }[]
+  timeline: { at: string | null; source: string; text: string }[]
+  techniques: { id: string; name: string; tactics: string[]; basis: string; alerts: string[] }[]
+  assets: { hostname: string; criticality: string; function: string; zone: string }[]
+  identities: { username: string; display_name: string; privileged: boolean; account_type: string }[]
+  suggested_actions: string[]
+}
+
+export interface ReportDetail extends ReportSummary {
+  sections: Record<string, string>
+  section_meta: { key: string; title: string; kind: 'narrative' | 'facts'; guidance: string | null; min_length: number | null }[]
+  facts: ReportFacts
+  quality: { score: number; max: number; checks: { id: string; label: string; ok: boolean; points: number; max: number }[] }
+  pdf_sha256: string | null
+  can_edit: boolean
+}
+
+export interface ShiftStats {
+  window_start: string
+  window_end: string
+  alerts_acknowledged: number
+  investigations_started: number
+  investigations_submitted: number
+  escalations: number
+  verdicts: Record<string, number>
+  incidents_raised: number
+  reports_finalized: number
+  my_open_alerts: { public_id: string; title: string; priority: Priority; status: AlertStatus; sla_status: string }[]
+  pending_investigations: { public_id: string; alert_id: string; title: string; opened_at: string; evidence: number }[]
+  queue: { open: number; unassigned: number; sla_breached: number; p1_open: number; escalated: number }
+}
+
+export interface ShiftRecord {
+  public_id: string
+  analyst: UserRef | null
+  status: 'active' | 'ended'
+  started_at: string
+  planned_end_at: string
+  ended_at: string | null
+  handover_notes: string | null
+  summary: ShiftStats | null
+  handover_to: UserRef | null
+  acknowledged_at: string | null
+  acknowledged_by: UserRef | null
 }

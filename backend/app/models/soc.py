@@ -164,6 +164,7 @@ class EvidenceItem(Base):
     retraction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     investigation = relationship("Investigation", back_populates="evidence")
+    event = relationship("Event")
     collected_by = relationship("User", foreign_keys=[collected_by_id])
     custody = relationship("CustodyEntry", back_populates="evidence", order_by="CustodyEntry.at")
 
@@ -185,7 +186,17 @@ class CustodyEntry(Base):
     actor = relationship("User")
 
 
+incident_alerts = Table(
+    "incident_alerts",
+    Base.metadata,
+    Column("incident_id", ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True),
+    Column("alert_id", ForeignKey("alerts.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
 class Incident(Base):
+    """A confirmed security incident, raised when an investigation is escalated (Phase 6)."""
+
     __tablename__ = "incidents"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -200,3 +211,148 @@ class Incident(Base):
     detected_at: Mapped[datetime] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # ---- Phase 6
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    affected_hosts: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    affected_users: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    techniques: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    impact: Mapped[str] = mapped_column(Text, default="", server_default="")
+    resolution_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    contained_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, default=utcnow, onupdate=utcnow)
+
+    investigation = relationship("Investigation")
+    owner = relationship("User", foreign_keys=[owner_id])
+    created_by = relationship("User", foreign_keys=[created_by_id])
+    alerts = relationship("Alert", secondary=incident_alerts, order_by="Alert.created_at")
+    updates = relationship("IncidentUpdate", back_populates="incident", order_by="IncidentUpdate.created_at")
+
+
+class IncidentUpdate(Base):
+    """Append-only incident timeline: status changes, containment actions and notes."""
+
+    __tablename__ = "incident_updates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(24))  # created | status | containment | note | owner | link
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    incident = relationship("Incident", back_populates="updates")
+    actor = relationship("User")
+
+
+case_alerts = Table(
+    "case_alerts", Base.metadata,
+    Column("case_id", ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True),
+    Column("alert_id", ForeignKey("alerts.id", ondelete="CASCADE"), primary_key=True),
+)
+case_incidents = Table(
+    "case_incidents", Base.metadata,
+    Column("case_id", ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True),
+    Column("incident_id", ForeignKey("incidents.id", ondelete="CASCADE"), primary_key=True),
+)
+case_evidence = Table(
+    "case_evidence", Base.metadata,
+    Column("case_id", ForeignKey("cases.id", ondelete="CASCADE"), primary_key=True),
+    Column("evidence_id", ForeignKey("evidence_items.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Case(Base):
+    __tablename__ = "cases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(20), unique=True, default=_pid("CASE"))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(20), default="open", index=True)  # open | in_progress | pending_review | closed
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    final_verdict: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    final_assessment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    owner = relationship("User", foreign_keys=[owner_id])
+    created_by = relationship("User", foreign_keys=[created_by_id])
+    closed_by = relationship("User", foreign_keys=[closed_by_id])
+    alerts = relationship("Alert", secondary=case_alerts, order_by="Alert.created_at")
+    incidents = relationship("Incident", secondary=case_incidents, order_by="Incident.created_at")
+    evidence = relationship("EvidenceItem", secondary=case_evidence, order_by="EvidenceItem.collected_at")
+    entries = relationship("CaseEntry", back_populates="case", order_by="CaseEntry.created_at")
+
+
+class CaseEntry(Base):
+    """Append-only case timeline and notes."""
+
+    __tablename__ = "case_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("cases.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(24))  # created | note | status | link | evidence | assessment | report
+    text: Mapped[str] = mapped_column(Text, default="")
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    case = relationship("Case", back_populates="entries")
+    actor = relationship("User")
+
+
+class Report(Base):
+    """An incident/case report. Narrative sections are written by the analyst; factual sections are
+    assembled from stored records when the report is rendered."""
+
+    __tablename__ = "reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(20), unique=True, default=_pid("RPT"))
+    title: Mapped[str] = mapped_column(String(200))
+    case_id: Mapped[int | None] = mapped_column(ForeignKey("cases.id", ondelete="SET NULL"), nullable=True, index=True)
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True)
+    sections: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)  # draft | final
+    quality_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    finalized_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)  # frozen facts at finalization
+    pdf_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    case = relationship("Case")
+    incident = relationship("Incident")
+    created_by = relationship("User")
+
+
+class Shift(Base):
+    __tablename__ = "shifts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(20), unique=True, default=_pid("SHF"))
+    analyst_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | ended
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    planned_end_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    handover_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    handover_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    acknowledged_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    analyst = relationship("User", foreign_keys=[analyst_id])
+    handover_to = relationship("User", foreign_keys=[handover_to_id])
+    acknowledged_by = relationship("User", foreign_keys=[acknowledged_by_id])

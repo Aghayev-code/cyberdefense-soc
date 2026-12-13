@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCheck, FileSearch, RotateCcw, ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
+import { ArrowLeft, CheckCheck, FileSearch, FolderPlus, RotateCcw, ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -30,6 +30,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   resolved: 'Resolved',
   closed: 'Closed',
   reopened: 'Reopened',
+  incident_created: 'Incident raised',
 }
 
 const CRIT_STYLE: Record<AssetContext['criticality'], string> = {
@@ -144,6 +145,11 @@ export function AlertDetailPage() {
                 <FileSearch className="size-4" aria-hidden /> Start investigation
               </Button>
             )
+          )}
+          {can('cases:manage') && (
+            <Link to={`/cases?new=1&alert=${alert.public_id}`} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line-strong px-3 text-sm hover:bg-surface-2">
+              <FolderPlus className="size-4" aria-hidden /> Open case
+            </Link>
           )}
           {alert.status === 'resolved' && can('investigations:review') && (
             <Button variant="secondary" loading={busy === 'close'} onClick={() => withNote('close', 'Review note for closing this alert:', (n) => api.closeAlert(alert.public_id, n))}>

@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Search, ShieldCheck, ShieldAlert, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { EVIDENCE_TYPE_LABEL, VERDICT_HELP, VERDICT_LABEL } from '../../config/investigation'
 import { api } from '../../lib/api'
 import { cn } from '../../lib/cn'
@@ -234,6 +235,7 @@ export function VerdictPanel({ ws, onSubmitted }: { ws: InvestigationWorkspace; 
         <dl className="space-y-2 text-sm">
           <div><dt className="text-xs text-fg-subtle">Verdict</dt><dd className="font-medium">{VERDICT_LABEL[s.verdict]}</dd></div>
           <div><dt className="text-xs text-fg-subtle">Escalation</dt><dd>{s.escalate ? `Escalated to Tier 2: ${s.escalation_reason}` : 'Not escalated'}</dd></div>
+          {ws.incident && <div><dt className="text-xs text-fg-subtle">Incident</dt><dd><Link to={`/incidents/${ws.incident.public_id}`} className="font-mono text-accent hover:underline">{ws.incident.public_id}</Link> <span className="text-xs text-fg-muted">({ws.incident.status})</span></dd></div>}
           <div><dt className="text-xs text-fg-subtle">Justification</dt><dd className="whitespace-pre-wrap text-xs text-fg-muted">{s.justification}</dd></div>
         </dl>
       </Panel>
