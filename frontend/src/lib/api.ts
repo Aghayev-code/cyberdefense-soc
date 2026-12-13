@@ -23,6 +23,13 @@ import type {
   AnalystRef,
   Priority,
   SlaPolicyOut,
+  CorrelationResult,
+  IntelIndicator,
+  IntelLookup,
+  InvestigationSummary,
+  InvestigationWorkspace,
+  Playbook,
+  Verdict,
   RulePreview,
   RuleSummary,
   RuleUpdate,
@@ -153,6 +160,38 @@ export const api = {
   slaPolicy: () => request<SlaPolicyOut>('/sla-policy'),
   updateSlaPolicy: (body: { policies: { priority: Priority; acknowledge_minutes: number; resolve_minutes: number }[]; reason: string }) =>
     request<SlaPolicyOut>('/sla-policy', { method: 'PUT', body }),
+
+  investigations: (scope: 'mine' | 'all', status: 'open' | 'submitted' | 'all', page = 1) =>
+    request<Page<InvestigationSummary>>(`/investigations?scope=${scope}&status=${status}&page=${page}&page_size=50`),
+  investigation: (id: string) => request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}`),
+  updateInvestigation: (id: string, body: { notes?: string; checklist?: Record<string, boolean>; mitre_selected?: string[] }) =>
+    request<{ notes_updated_at: string | null; checklist: InvestigationWorkspace['checklist']; mitre_selected: string[] }>(`/investigations/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  correlate: (id: string, field: string, value: string, minutes: number) =>
+    request<CorrelationResult>(`/investigations/${encodeURIComponent(id)}/correlation?field=${field}&value=${encodeURIComponent(value)}&minutes=${minutes}`),
+  investigationIntel: (id: string, value: string) => request<IntelLookup>(`/investigations/${encodeURIComponent(id)}/intel?value=${encodeURIComponent(value)}`),
+  addEventEvidence: (id: string, body: { event_id: string; description: string; related_finding?: string }) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/event`, { method: 'POST', body }),
+  addIntelEvidence: (id: string, body: { value: string; description: string; related_finding?: string }) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/intel`, { method: 'POST', body }),
+  addContextEvidence: (id: string, body: { kind: 'asset' | 'identity'; key: string; description: string; related_finding?: string }) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/context`, { method: 'POST', body }),
+  addObservation: (id: string, body: { content: string; description: string; related_finding?: string }) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/observation`, { method: 'POST', body }),
+  retractEvidence: (id: string, evd: string, reason: string) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/retract`, { method: 'POST', body: { reason } }),
+  verifyEvidence: (id: string, evd: string) =>
+    request<{ evidence_id: string; intact: boolean; sha256: string }>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/verify`, { method: 'POST' }),
+  submitInvestigation: (id: string, body: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason?: string | null }) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/submit`, { method: 'POST', body }),
+  reviewInvestigation: (id: string, note: string) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/review`, { method: 'POST', body: { note } }),
+  indicators: (params: URLSearchParams) => request<IntelIndicator[]>(`/threat-intel/indicators?${params.toString()}`),
+  intelLookup: (value: string) => request<IntelLookup>(`/threat-intel/lookup?value=${encodeURIComponent(value)}`),
+  addIndicator: (body: { value: string; verdict: string; confidence: string; description: string; tags: string[]; techniques: string[] }) =>
+    request<IntelIndicator>('/threat-intel/indicators', { method: 'POST', body }),
+  updateIndicator: (id: string, active: boolean, reason: string) =>
+    request<IntelIndicator>(`/threat-intel/indicators/${id}`, { method: 'PATCH', body: { active, reason } }),
+  playbooks: () => request<Playbook[]>('/playbooks'),
 
   rules: () => request<RuleSummary[]>('/rules'),
   rule: (id: string) => request<RuleDetail>(`/rules/${encodeURIComponent(id)}`),

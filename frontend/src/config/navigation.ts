@@ -270,7 +270,7 @@ export const MODULE_GROUPS = [
 ] as const
 
 /** Build phase currently delivered. Phase 2: SOC Overview dashboard and Log Explorer. */
-export const CURRENT_PHASE = 4
+export const CURRENT_PHASE = 5
 
 export function isAvailable(m: ModuleDefinition): boolean {
   return m.phase <= CURRENT_PHASE

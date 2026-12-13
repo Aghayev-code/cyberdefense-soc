@@ -358,7 +358,11 @@ def start_investigation(db: Session, alert: Alert, user: User) -> Investigation:
     alert.assigned_to_id = user.id
     alert.assigned_at = alert.assigned_at or now
     alert.status = AlertStatus.INVESTIGATING.value
-    inv = Investigation(alert_id=alert.id, analyst_id=user.id, status=InvestigationStatus.OPEN.value, opened_at=now)
+    from app.investigation.playbooks import for_rule
+
+    pb = for_rule(alert.rule_id)
+    inv = Investigation(alert_id=alert.id, analyst_id=user.id, status=InvestigationStatus.OPEN.value, opened_at=now,
+                        playbook_key=pb.key if pb else None, checklist={}, notes="", mitre_selected=[])
     db.add(inv)
     db.flush()
     _log(db, alert, user, "investigation_started", from_status=prev, details={"investigation": inv.public_id})

@@ -195,6 +195,54 @@ acknowledge clock stops on acknowledgement. The response clock stops on resoluti
 the last 25% of the window counts as *at risk*. The queue highlights alerts that need attention: SLA
 at risk or breached, acknowledgement overdue, or an unassigned P1/P2.
 
+## Investigations (Phase 5)
+
+**Workspace.** "Start investigation" on an alert opens `/investigations/:id` with eleven panels:
+Alert Overview, Related Events, Timeline, Source Information, Destination Information, User / Host
+Context, Event Correlation (pivot on user, host or IP within ±30 min to ±24 h), MITRE ATT&CK Mapping,
+Evidence Collection, Investigation Notes (autosaved, with the playbook checklist) and Final Verdict &
+Escalation. Only the assigned analyst can edit. Seniors can read any investigation and add a review
+note after submission.
+
+**Evidence chain of custody.** Evidence is collected from log events, threat-intel lookups, asset and
+identity records, or recorded as an analyst observation. Each item stores a content snapshot, a
+mandatory description, the collector and time, and a SHA-256 of the canonical content. Custody
+entries (collected / verified / retracted) are append-only, and "Verify integrity" recomputes the
+hash. Evidence is never edited or deleted: it is retracted with a reason. After submission the record
+is frozen.
+
+**Verdicts.** True Positive, False Positive, Benign Positive or Inconclusive. The justification needs
+at least 50 characters, and an escalation needs a reason of at least 20. Submitting escalates or
+resolves the alert.
+
+**Answer keys stay on the server.** Each simulated activity's expected verdict, escalation
+requirement and key facts are stored in `simulated_activities` and are never serialized before
+submission (`tests/test_investigations.py` checks the workspace payload for leaks). An alert is
+graded against the simulated activity that produced the majority of its events. Uploaded or
+unlabeled data is reported as *Not graded*.
+
+**Mentor evaluation** (Michael Carter; explanation in Azerbaijani and English):
+
+| Component | Points | How |
+|---|---|---|
+| Classification | 40 | exact verdict 40 · Benign/False Positive confusion 20 · Inconclusive but escalated where a True Positive was expected 15 · otherwise 0 |
+| Evidence | 30 | relevant log events (12) · pivot beyond the alert's own events (10) · context evidence such as TI, asset or identity (5) · precision ≥ 70% relevant (3) |
+| Justification | 30 | key identifiers named (10) · length (8) · cites evidence IDs or event codes (6) · ATT&CK mapping consistent with the verdict (6) |
+| Escalation | penalty | missed escalation −15 · unnecessary escalation −5 |
+
+Outcomes: correct conclusion with strong evidence, correct with weak justification, incorrect
+conclusion, incomplete investigation, incorrect escalation, unnecessary escalation. Time spent is
+recorded but never scored.
+
+**Playbooks** (`/playbooks`, mapped from the alert's rule): failed logins (CDS-DR-001/002/010),
+suspicious PowerShell (003), privileged account change / log clearing (004/009), suspicious outbound
+connection (005), unusual data transfer (008) and account lockouts (006).
+
+**Threat intelligence** (`/threat-intel`): a lab-only indicator store seeded with documentation-range
+IPs, domains and sample SHA-256 values (malicious C2, suspicious scanners, benign backup vendor and
+DNS). There are no external lookups. A lookup also reports sightings in the ingested logs. Seniors
+(`intel:manage`) can add indicators and deactivate or reactivate them with an audited reason.
+
 ## Tests
 
 ```bash
@@ -210,7 +258,7 @@ cd frontend && npm test && npm run typecheck && npm run build
 | 2 | SOC dashboard, log ingestion, normalization, Log Explorer, Windows Event ID reference | **Done** |
 | 3 | Python detection engine, 10 rules, Sigma-inspired definitions and import | **Done** |
 | 4 | Alert queue, priority model, SLA, assignment, lifecycle | **Done** |
-| 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | Planned |
+| 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | **Done** |
 | 6 | Incidents, case management, reports (PDF), shift management | Planned |
 | 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | Planned |
 | 8 | Integration, security review, performance, QA, UI refinement | Planned |

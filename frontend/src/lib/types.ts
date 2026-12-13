@@ -508,3 +508,169 @@ export interface SlaPolicyOut {
   factors: { factor: string; label: string; max_points: number; scale: Record<string, number> }[]
   alerts_recalculated?: number
 }
+
+// ---------------------------------------------------------------- Phase 5: investigations
+export type Verdict = 'true_positive' | 'false_positive' | 'benign_positive' | 'inconclusive'
+export type EvidenceType = 'log_event' | 'threat_intel' | 'asset_context' | 'identity_context' | 'analyst_observation'
+
+export interface PlaybookCheck {
+  id: string
+  text: string
+  hint: string
+}
+
+export interface Playbook {
+  key: string
+  name: string
+  triggers: string[]
+  trigger_text: string
+  objective: string
+  checks: PlaybookCheck[]
+  logs: string[]
+  evidence: string[]
+  escalation_criteria: string[]
+  outcomes: Record<string, string>
+  documentation: string[]
+  mitre: string[]
+  az_summary: string
+  investigations?: number
+  open_alerts?: number
+}
+
+export interface CustodyRecord {
+  action: 'collected' | 'verified' | 'retracted' | string
+  at: string
+  actor: UserRef | null
+  sha256: string
+  details: Record<string, unknown>
+}
+
+export interface EvidenceRecord {
+  public_id: string
+  evidence_type: EvidenceType
+  source: string
+  source_ref: string | null
+  content: string
+  description: string
+  related_finding: string
+  collected_at: string
+  collected_by: UserRef | null
+  sha256: string
+  retracted_at: string | null
+  retraction_reason: string | null
+  custody: CustodyRecord[]
+}
+
+export interface IntelIndicator {
+  public_id: string
+  indicator_type: 'ip' | 'domain' | 'sha256' | 'url' | 'user_agent'
+  value: string
+  verdict: 'malicious' | 'suspicious' | 'benign' | 'unknown'
+  confidence: 'low' | 'medium' | 'high'
+  source: string
+  description: string
+  tags: string[]
+  techniques: string[]
+  first_seen: string | null
+  last_seen: string | null
+  created_at: string
+  active: boolean
+  sightings?: number | null
+}
+
+export interface IntelLookup {
+  value: string
+  type: string | null
+  matches: IntelIndicator[]
+  sightings: { events: number; first_seen: string | null; last_seen: string | null; hosts: string[] }
+  looked_up_at: string
+  summary: string
+}
+
+export interface EndpointInfo {
+  ip: string | null
+  hostname: string | null
+  internal: boolean | null
+  asset: { hostname: string; ip_address: string | null; asset_type: string; criticality: string; business_function: string; network_zone: string; owner: string; os: string; notes: string } | null
+  intel?: { matches: IntelIndicator[]; summary: string; sightings: IntelLookup['sightings'] }
+}
+
+export type TimelineEntry =
+  | { kind: 'event'; at: string; in_alert: boolean; evidence_id: string | null; event: EventSummary }
+  | { kind: 'alert_raised' | 'investigation_opened' | 'submitted'; at: string }
+
+export interface Bilingual {
+  en: string
+  az: string
+}
+
+export interface Evaluation {
+  graded: boolean
+  verdict: Verdict
+  escalated: boolean
+  total: number | null
+  outcome: 'correct_strong' | 'correct_weak' | 'incorrect_conclusion' | 'incomplete' | 'incorrect_escalation' | 'unnecessary_escalation' | 'ungraded'
+  escalation_quality: 'correct' | 'missed' | 'unnecessary' | 'n/a'
+  escalation_penalty?: number
+  expected_verdict: Verdict | null
+  escalation_required: boolean | null
+  key_points: string[]
+  explanation: Bilingual
+  strengths: Bilingual[]
+  improvements: Bilingual[]
+  components: {
+    classification: { points: number | null; max: number }
+    evidence: { points: number; max: number; parts: Record<string, number> }
+    justification: { points: number; max: number; parts: Record<string, number>; entities_expected: string[]; entities_mentioned: string[] }
+  }
+  evidence_stats: { collected: number; log_events: number; relevant: number; beyond_alert: number; context_items: number }
+  checklist: { done: number; total: number }
+  duration_seconds: number | null
+}
+
+export interface InvestigationSummary {
+  public_id: string
+  status: 'open' | 'submitted' | 'closed'
+  opened_at: string
+  submitted_at: string | null
+  analyst: UserRef | null
+  alert: { public_id: string; title: string; severity: Severity; priority: Priority; status: AlertStatus; rule_id: string | null }
+  verdict: Verdict | null
+  score_total: number | null
+  outcome: Evaluation['outcome'] | null
+  graded?: boolean
+  escalated?: boolean
+  evidence_count: number
+  duration_seconds: number | null
+}
+
+export interface InvestigationWorkspace extends InvestigationSummary {
+  can_edit: boolean
+  alert_detail: AlertDetail
+  playbook: Playbook | null
+  checklist: Record<string, { done: boolean; at: string }>
+  notes: string
+  notes_updated_at: string | null
+  mitre_selected: string[]
+  mitre_catalog: { id: string; name: string; tactics: string[] }[]
+  evidence: EvidenceRecord[]
+  timeline: TimelineEntry[]
+  source_info: EndpointInfo | null
+  destination_info: EndpointInfo | null
+  host_info: EndpointInfo | null
+  submission: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason: string | null; submitted_at: string; duration_seconds: number } | null
+  evaluation: Evaluation | null
+  review: { note: string; at: string; by: UserRef | null } | null
+}
+
+export interface CorrelationResult {
+  field: string
+  value: string
+  window_start: string
+  window_end: string
+  total: number
+  returned: number
+  by_action: { key: string; count: number }[]
+  by_category: { key: string; count: number }[]
+  events: (EventSummary & { in_alert: boolean; evidence_id: string | null })[]
+}

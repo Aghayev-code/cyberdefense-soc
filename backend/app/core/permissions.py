@@ -34,6 +34,7 @@ class Permission(StrEnum):
     INVESTIGATIONS_WORK = "investigations:work"
     INVESTIGATIONS_REVIEW = "investigations:review"
     INCIDENTS_MANAGE = "incidents:manage"
+    INTEL_MANAGE = "intel:manage"
     CASES_MANAGE = "cases:manage"
     RULES_READ = "rules:read"
     RULES_MANAGE = "rules:manage"
@@ -62,6 +63,7 @@ _SENIOR = _JUNIOR | {
     Permission.SLA_MANAGE,
     Permission.INVESTIGATIONS_REVIEW,
     Permission.INCIDENTS_MANAGE,
+    Permission.INTEL_MANAGE,
     Permission.RULES_MANAGE,
 }
 _MANAGER = _SENIOR | {Permission.AUDIT_READ, Permission.LOGS_PURGE}

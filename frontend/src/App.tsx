@@ -6,16 +6,20 @@ import { AlertDetailPage } from './pages/AlertDetailPage'
 import { AlertQueuePage } from './pages/AlertQueuePage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DetectionRulesPage } from './pages/DetectionRulesPage'
+import { InvestigationsPage } from './pages/InvestigationsPage'
+import { InvestigationWorkspacePage } from './pages/InvestigationWorkspacePage'
 import { LogExplorerPage } from './pages/LogExplorerPage'
 import { LoginPage } from './pages/LoginPage'
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { OverviewPage } from './pages/OverviewPage'
+import { PlaybooksPage } from './pages/PlaybooksPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RuleDetailPage } from './pages/RuleDetailPage'
+import { ThreatIntelPage } from './pages/ThreatIntelPage'
 
-const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules'])
+const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel'])
 
 export default function App() {
   return (
@@ -57,6 +61,10 @@ export default function App() {
         <Route path="alerts/:alertId" element={<AlertDetailPage />} />
         <Route path="detection-rules" element={<DetectionRulesPage />} />
         <Route path="detection-rules/:ruleId" element={<RuleDetailPage />} />
+        <Route path="investigations" element={<InvestigationsPage />} />
+        <Route path="investigations/:investigationId" element={<InvestigationWorkspacePage />} />
+        <Route path="playbooks" element={<PlaybooksPage />} />
+        <Route path="threat-intel" element={<ThreatIntelPage />} />
         {MODULES.filter((m) => !IMPLEMENTED.has(m.path)).map((m) => (
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />
         ))}
