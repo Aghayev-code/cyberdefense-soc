@@ -2,11 +2,12 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.api.routes import (
     alerts,
@@ -34,6 +35,9 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 # JSON API bodies are small; the log upload route sets its own, larger limit.
 DEFAULT_MAX_BODY_BYTES = 1024 * 1024
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+# Same policy as the <meta> tag in the production build, plus frame-ancestors (header-only).
+PAGE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; "
+            "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 def create_app() -> FastAPI:
@@ -94,6 +98,8 @@ def create_app() -> FastAPI:
         if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/docs"):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Content-Security-Policy"] = API_CSP
+        elif not request.url.path.startswith("/api/"):
+            response.headers["Content-Security-Policy"] = PAGE_CSP
         logger.info(
             "%s %s -> %s (%.1f ms) rid=%s", request.method, request.url.path, response.status_code, elapsed, request_id
         )
@@ -117,7 +123,28 @@ def create_app() -> FastAPI:
                    rules.router, alerts.router, investigations.router, cases.router, reports.router, shifts.router,
                    training.router):
         app.include_router(router, prefix="/api")
+    if settings.static_dir:
+        _serve_frontend(app, Path(settings.static_dir))
     return app
+
+
+def _serve_frontend(app: FastAPI, root: Path) -> None:
+    """Serve the built single-page app from the API's origin (one container, no CORS)."""
+    root = root.resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        raise RuntimeError(f"STATIC_DIR={root} does not contain index.html; build the frontend first.")
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/") or path == "api":
+            return JSONResponse(status_code=404, content={"detail": {"code": "not_found", "message": "Not found."}})
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(root):
+            # Hashed build assets never change; everything else is revalidated.
+            cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+            return FileResponse(candidate, headers={"Cache-Control": cache})
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

@@ -104,6 +104,56 @@ To provision another analyst: `python -m app.manage create-user --username j.doe
 
 The mentor, Michael Carter (`m.carter`), is a system account that cannot sign in.
 
+## Deploying
+
+The repository builds into **one container**: the React build is served by FastAPI from the same
+origin as the API. That keeps the session cookie `SameSite=Strict`, needs no CORS, and lets the
+server send the page CSP as a header.
+
+### Render (one click, from this GitHub repository)
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. **New → Blueprint**, pick this repository. Render reads `render.yaml` and creates the
+   `cyberdefense-soc` web service (Docker, free plan), with random values for
+   `BOOTSTRAP_ANALYST_PASSWORD` and `BOOTSTRAP_LEAD_PASSWORD`.
+3. Wait for the first deploy (the image build takes a few minutes), then open the `onrender.com` URL.
+4. Sign in as `analyst` (junior) or `lead` (senior). Their temporary passwords are under the
+   service's **Environment** tab. Both must be changed at first sign-in.
+5. After signing in, open **Profile → Recent activity**. If the IP shown is not yours, set
+   `TRUSTED_PROXY_HOPS` to `2` (see *Client IP* below).
+
+**Free-plan caveats**:
+- The service sleeps after about 15 idle minutes, and the first request then takes up to a minute.
+- The free plan has **no persistent disk**, so the SQLite database resets on every redeploy or
+  restart: the accounts are recreated with their temporary passwords, and lab data is lost.
+- To keep data, use a paid instance with a disk mounted at `/data`.
+
+### Any Docker host
+
+```bash
+docker build -t cyberdefense-soc .
+docker run -d --name soc -p 8000:8000 -v soc-data:/data \
+  -e BOOTSTRAP_ANALYST_PASSWORD='<temporary password>' \
+  -e BOOTSTRAP_LEAD_PASSWORD='<temporary password>' \
+  cyberdefense-soc
+```
+
+Put an HTTPS reverse proxy in front of it. The image runs with `APP_ENV=production` and
+`SESSION_COOKIE_SECURE=true`, so sign-in only works over HTTPS. Browsers also accept it on
+`http://localhost` for a quick local check.
+
+On start the container:
+1. migrates the database (`alembic upgrade head`);
+2. runs `python -m app.manage bootstrap`, which installs the mentor persona, the 11 native rules,
+   the asset directory and lab intel, and creates `analyst` and `lead` only if their temporary-password
+   secrets are set. It never prints or generates passwords and never changes existing accounts;
+3. serves on `$PORT` as an unprivileged user.
+
+**Client IP**: set `TRUSTED_PROXY_HOPS` to the number of proxies that append to `X-Forwarded-For`.
+Render uses `1`; a plain Docker host with no proxy uses `0`. The client address is read from the
+right end of the header, which clients cannot forge. A wrong value can only merge clients together
+in the rate limiter; it cannot let one client choose its own address.
+
 ## Log management (Phase 2)
 
 **Data origins.** Every event carries an origin label shown throughout the UI:
@@ -361,7 +411,7 @@ cd frontend && npm run typecheck && npm test && npm run lint && npm run build
 ```
 
 Results at the end of Phase 8:
-- backend: 216 pytest tests pass, including the 30-test security suite (`tests/test_security.py`);
+- backend: 221 pytest tests pass, including the 33-test security suite (`tests/test_security.py`);
 - frontend: 44 Vitest tests pass (one test is skipped on purpose: it only applies while some modules are still scheduled);
 - type check, lint (no errors) and production build all pass.
 

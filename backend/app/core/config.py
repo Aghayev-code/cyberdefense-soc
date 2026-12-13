@@ -24,6 +24,18 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     log_level: str = "INFO"
 
+    # Number of reverse proxies in front of the app that APPEND to X-Forwarded-For. 0 = use the TCP
+    # peer address (no proxy). The client IP is taken that many entries from the RIGHT, the part a
+    # client cannot forge; entries further left are client-supplied and are ignored.
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+
+    # Built frontend (frontend/dist) to serve from the same origin, as in the Docker image.
+    static_dir: str | None = None
+    # Production bootstrap (`python -m app.manage bootstrap`): temporary passwords for the first
+    # analyst and shift-lead accounts, supplied as deployment secrets. Never committed.
+    bootstrap_analyst_password: str | None = None
+    bootstrap_lead_password: str | None = None
+
     demo_initial_password: str | None = None
     demo_lead_initial_password: str | None = None
 

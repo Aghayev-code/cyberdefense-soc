@@ -272,3 +272,39 @@ def test_safe_rule_regexes_still_work(analyst_client):
             "    command_line|re: '-enc(odedcommand)?\\s+[A-Za-z0-9+/=]{20,}'\n  condition: selection\nlevel: low\n")
     r = analyst_client.post("/api/rules/validate", json={"yaml": rule})
     assert r.status_code == 200, r.text
+
+
+# ---- 11: the per-IP limiter cannot be bypassed with a forged X-Forwarded-For ----------------
+
+def test_forged_forwarded_for_does_not_reset_the_ip_limit(client, settings, monkeypatch):
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    codes = []
+    for i in range(LOGIN_FAILURES_PER_IP.limit + 2):
+        # The client forges the left part; the trusted proxy appends the real address on the right.
+        codes.append(client.post("/api/auth/login", json={"username": "nobody", "password": "Wrong-Pass-123!"},
+                                 headers={"X-Forwarded-For": f"203.0.113.{i}, 198.51.100.7"}).status_code)
+    assert codes[-1] == 429
+
+
+def test_without_trusted_proxies_the_header_is_ignored(client, settings):
+    assert settings.trusted_proxy_hops == 0
+    codes = [client.post("/api/auth/login", json={"username": "nobody", "password": "Wrong-Pass-123!"},
+                         headers={"X-Forwarded-For": f"203.0.113.{i}"}).status_code for i in range(LOGIN_FAILURES_PER_IP.limit + 1)]
+    assert codes[-1] == 429
+
+
+def test_client_ip_uses_the_rightmost_trusted_hop(settings, monkeypatch):
+    from starlette.requests import Request
+
+    from app.services.audit import client_ip
+
+    def req(xff):
+        return Request({"type": "http", "client": ("10.0.0.9", 1), "headers": [(b"x-forwarded-for", xff.encode())] if xff else []})
+
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    assert client_ip(req("1.1.1.1, 203.0.113.5")) == "203.0.113.5"
+    assert client_ip(req("not-an-ip")) == "10.0.0.9"
+    assert client_ip(req("")) == "10.0.0.9"
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
+    assert client_ip(req("1.1.1.1, 203.0.113.5, 10.1.1.1")) == "203.0.113.5"
+    assert client_ip(req("203.0.113.5")) == "10.0.0.9"

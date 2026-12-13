@@ -1,9 +1,11 @@
+import ipaddress
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import AuditLog, User
 
 
@@ -30,9 +32,26 @@ class AuditAction:
 
 
 def client_ip(request: Request | None) -> str | None:
-    if request is None or request.client is None:
+    """Client address for audit records and per-IP rate limits.
+
+    Behind N trusted proxies that append to X-Forwarded-For, the real client is the N-th entry from
+    the right. Anything to its left was sent by the client and could be forged, so it is never used.
+    If the header is missing or shorter than expected, the TCP peer is used (fails closed: a
+    misconfiguration groups clients together rather than letting one client choose its address).
+    """
+    if request is None:
         return None
-    return request.client.host
+    peer = request.client.host if request.client else None
+    hops = get_settings().trusted_proxy_hops
+    if hops:
+        chain = [p.strip() for p in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if p.strip()]
+        if len(chain) >= hops:
+            candidate = chain[-hops]
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                return peer
+    return peer
 
 
 def client_user_agent(request: Request | None) -> str | None:

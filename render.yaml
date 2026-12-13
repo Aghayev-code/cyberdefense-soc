@@ -1,0 +1,25 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> select this repository.
+services:
+  - type: web
+    name: cyberdefense-soc
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      # Render's proxy appends the client's address to X-Forwarded-For. Check the IP shown under
+      # Profile -> Recent activity after signing in; if it is a Render/private address rather than
+      # yours, set this to 2.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      # Temporary passwords for the first two accounts (`analyst`, `lead`). Render generates random
+      # values; read them under the service's Environment tab. Both must be changed at first sign-in.
+      - key: BOOTSTRAP_ANALYST_PASSWORD
+        generateValue: true
+      - key: BOOTSTRAP_LEAD_PASSWORD
+        generateValue: true

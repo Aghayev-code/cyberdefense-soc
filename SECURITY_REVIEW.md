@@ -19,6 +19,7 @@
 | Browser checks | Playwright on the **production build** with the CSP enforced: every page as a junior and as a senior, at 1440 px and 390 px, with CSP violations, console errors and server errors captured. The login rate-limit message was checked in the real UI. |
 | Secrets scan | `git ls-files` and `git grep` for keys, tokens, passwords, `.env`, database and cookie files, across the full history. |
 | Dependencies | `pip-audit` (runtime and dev requirements) and `npm audit` (all packages). |
+| Deployment image | The Docker image was built and run in production mode. Checks: migrations and bootstrap, non-root user and read-only code, no build secret left in the image, path traversal against static files, page CSP header, a spoofed `X-Forwarded-For` (F11), and the full browser sweep against the container. |
 | Regression proof | The new security tests were also run against the **pre-fix code**: 10 of them fail there and all pass after the fixes. |
 
 ## 2. Findings and fixes
@@ -35,6 +36,7 @@ All findings below were fixed in this phase and have a regression test in `backe
 | F6 | Low | **Validation errors echoed the submitted value**, including passwords in a 422 for an over-long password. | A custom `RequestValidationError` handler returns the field location, type and message only, never the input. |
 | F7 | Low | **Password-change endpoint allowed unlimited current-password guesses** by anyone holding a session. | 5 wrong current passwords per user per 15 minutes, then 429; audited. |
 | F8 | Low | **Missing hardening headers.** There was no CSP, HSTS, Permissions-Policy or COOP. | The API sends `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`. HSTS is sent whenever cookies are HTTPS-only. The production frontend build carries a strict same-origin CSP: no inline scripts or `eval`. The browser sweep checked it against every page. |
+| F11 | Medium | **Forged `X-Forwarded-For` bypassed the per-IP login limit in the container.** Found when the deployment image was tested: uvicorn's `--proxy-headers` with "trust any proxy" takes the *left-most* address, which the client controls. Render's proxy appends to the header rather than replacing it, so 12 spoofed attempts all got 401. | `--proxy-headers` is off. The app reads the client IP from the **right** end of the header, `TRUSTED_PROXY_HOPS` entries in (Render: 1). Invalid or short headers fall back to the TCP peer. The same spoofed run now gets 429 after 10 attempts, and the audit log records the proxy-reported address. |
 | F9 | Info | **`/api/health` disclosed the deployment environment** without authentication. | Now it returns only the status. |
 | F10 | Info | **The 413 response was shown as "Request failed."** in the UI. | Now it shows a clear "The request is too large." message. |
 
@@ -68,7 +70,7 @@ Earlier phases' own security work (for example, Phase 8's anti-spoiler sweep, sc
 
 Every phase shipped with tests covering its own authentication, authorization and validation paths
 (see `tests/test_auth.py` … `tests/test_phase8.py`). This Phase 8 review adds a cross-cutting suite
-(`tests/test_security.py`, 30 tests) that checks the requirements above for the whole application at
+(`tests/test_security.py`, 33 tests, plus `tests/test_deploy.py`) that checks the requirements above for the whole application at
 once.
 
 ## 4. Remaining limitations (accepted for a training lab)
@@ -80,7 +82,7 @@ once.
 | L3 | **No MFA or SSO**; local accounts only. | A stolen password is enough to sign in. | OIDC/SAML SSO with MFA (README *Next steps*). |
 | L4 | **No breached-password check**. | Policy-compliant but leaked passwords are accepted. | Check new passwords against a k-anonymity breach list (HIBP range API) or a local list. |
 | L5 | **The ReDoS vetting is heuristic.** | It blocks the known catastrophic shapes, but a crafted pattern of another shape could still be slow. Exposure is limited by the 256-character pattern cap and 4096-character subject cap. | Use a linear-time engine (`google-re2`) for rule regexes. |
-| L6 | Client IP comes from the **direct TCP peer**. | Behind a reverse proxy, every request shares the proxy's IP, which weakens the per-IP limit and the audit IPs. It cannot be spoofed with `X-Forwarded-For`. | Run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy IP>` behind a trusted proxy. |
+| L6 | The client IP behind a proxy depends on **`TRUSTED_PROXY_HOPS` being set correctly**. | Too low: clients behind the same proxy share one rate-limit bucket. Too high: the address becomes client-controlled. Render's hop count comes from public reports, not from Render documentation. | After deploying, compare the IP in Profile → Recent activity with your own, and adjust. |
 | L7 | **SQLite file** with OS-level protection only. | No encryption at rest and no database-level users. | PostgreSQL with a least-privilege application role and encrypted storage. |
 | L8 | **Shared team records** (alerts, incidents, cases, final reports) are visible to every analyst. | Matches SOC practice. A learner can read a peer's *final* report on the same scenario alert. | Per-cohort tenancy, or hide scenario-generated alerts from other trainees. |
 | L9 | The **dev server has no CSP** (hot reload needs inline scripts). | Only the production build is protected by the page CSP. | Serve only `npm run build` output in any shared environment. |
@@ -93,7 +95,7 @@ once.
 3. Have the proxy add `Content-Security-Policy` as a header, with `frame-ancestors 'none'`.
 4. Serve the `frontend/dist` build from the same origin as `/api`, so cookies stay `SameSite=Strict` and there is no CORS.
 5. Set `CORS_ORIGINS` to the exact production origin only.
-6. Run uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy IP>` (L6). Use one worker until L1 is addressed.
+6. Set `TRUSTED_PROXY_HOPS` to the number of proxies that append to `X-Forwarded-For`, and verify it (L6). Use one worker until L1 is addressed. The Docker image does both.
 7. Store `.env` with mode 600, restrict the database file to the service account, and back it up.
 8. Create real accounts with `python -m app.manage create-user`. Never run `seed-demo`.
 9. Re-run `pip-audit` and `npm audit` on every release.
@@ -109,7 +111,7 @@ cd ../frontend && npm audit && npm run build
 ```
 
 Results on 2026-12-13:
-- backend: **216 passed**;
+- backend: **221 passed**;
 - frontend: 44 passed (1 conditional skip);
 - type check, lint (0 errors) and production build pass;
 - `pip-audit`: no known vulnerabilities;
