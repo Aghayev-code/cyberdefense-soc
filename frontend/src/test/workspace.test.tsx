@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { applyFilters, EMPTY_FILTERS, findGaps, formatGap } from '../lib/timeline'
 import type { InvestigationWorkspace, RelatedResult, TimelineEntry } from '../lib/types'
+import { CONCLUSION_PARTS } from './wsFixture'
 import { makeUser, mockFetch, renderApp } from './utils'
 
 const USER = makeUser({ permissions: ['events:read', 'alerts:read', 'alerts:triage', 'investigations:work', 'rules:read', 'profile:manage_own'] })
@@ -50,7 +51,7 @@ const WS = {
     investigation_id: 'INV-1', resolution: null, description: '', rule: null, aggregate_value: 2, group_key: null, priority_factors: [], acknowledged_at: null,
     escalated_at: null, resolved_at: null, closed_at: null, assigned_at: null, events: [], events_total: 2, assets: [], identity: null, techniques: [],
     related_alerts: [], activity: [] },
-  playbook: null, checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], correlation_judgements: {}, findings: [], decisions: [], mitre_catalog: [], evidence: [],
+  playbook: null, checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], correlation_judgements: {}, findings: [], decisions: [], conclusion: {}, conclusion_parts: CONCLUSION_PARTS, mitre_catalog: [], evidence: [],
   timeline: TL, source_info: null, destination_info: null, host_info: null, submission: null, evaluation: null, review: null,
 } as unknown as InvestigationWorkspace
 

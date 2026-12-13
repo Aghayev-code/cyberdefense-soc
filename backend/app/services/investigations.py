@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import InvestigationStatus
 from app.core.time import utcnow
-from app.investigation import playbooks
+from app.investigation import playbooks, skills
 from app.investigation.explanations import explain
 from app.models import Alert, CustodyEntry, Event, EvidenceItem, Investigation, SimulatedActivity, User, alert_events
 from app.services import alerts as alert_svc
@@ -307,6 +307,9 @@ def evaluate(db: Session, inv: Investigation) -> dict[str, Any]:
                                      "Bu alert cavab açarı olmayan məlumat üzərində yaranıb (məsələn, yüklənmiş fayl), ona görə mentor təsnifatı "
                                      "qiymətləndirə bilmir. Sübut və əsaslandırma yalnız tamlıq baxımından qiymətləndirildi."))
         result["strengths"], result["improvements"] = strengths, improvements
+        result["skills"] = skills.evaluate(db, inv, None, alert_event_ids=alert_event_ids, classification_points=None,
+                                           escalation_quality="n/a", justification_points=j_score, evidence_points=ev_score)
+        result["quality_score"] = None
         return result
 
     verdict = inv.verdict
@@ -361,14 +364,29 @@ def evaluate(db: Session, inv: Investigation) -> dict[str, Any]:
         explanation=_c(explain(sim.pattern, facts, "en"), explain(sim.pattern, facts, "az")),
         strengths=strengths, improvements=improvements,
     )
+    result["skills"] = skills.evaluate(db, inv, sim, alert_event_ids=alert_event_ids, classification_points=cls,
+                                       escalation_quality=esc, justification_points=j_score, evidence_points=ev_score)
+    # XP is earned for quality: the rubric total and the seven skill categories count equally.
+    overall = result["skills"]["overall"]
+    result["quality_score"] = round((total + overall) / 2) if overall is not None else total
     return result
 
 
-def submit(db: Session, inv: Investigation, user: User, *, verdict: str, justification: str, escalate: bool,
-           escalation_reason: str | None) -> dict[str, Any]:
+def submit(db: Session, inv: Investigation, user: User, *, verdict: str, justification: str | None, escalate: bool,
+           escalation_reason: str | None, conclusion: dict[str, str] | None = None) -> dict[str, Any]:
     _require_open(inv)
     if verdict not in VERDICTS:
         raise InvestigationError("invalid_verdict", "Unknown verdict.", 422)
+    if conclusion is not None:
+        problems = skills.conclusion_problems(conclusion)
+        if problems:
+            raise InvestigationError("conclusion_incomplete", " ".join(problems), 422)
+        inv.conclusion = {k: (conclusion.get(k) or "").strip() for k, _l, _n in skills.CONCLUSION_PARTS}
+        justification = skills.compose_justification(inv.conclusion, _V_AZ[verdict])
+    elif justification is None:
+        raise InvestigationError("justification_required", "Write the conclusion before submitting.", 422)
+    else:
+        inv.conclusion = {}
     if len(justification.strip()) < MIN_JUSTIFICATION:
         raise InvestigationError("justification_required", f"Write a justification of at least {MIN_JUSTIFICATION} characters.", 422)
     if escalate and len((escalation_reason or "").strip()) < 20:

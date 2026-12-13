@@ -7,6 +7,7 @@ import type { Evaluation, ExplanationLanguage, InvestigationWorkspace } from '..
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
 import { MentorNote } from '../ui/MentorNote'
+import { SkillsView } from './SkillsView'
 
 function Bar({ label, points, max }: { label: string; points: number | null; max: number }) {
   const pct = points === null ? 0 : Math.max(0, Math.min(100, (points / max) * 100))
@@ -93,6 +94,8 @@ export function EvaluationView({ ws, language, canReview, timeZone, onUpdate }: 
           </div>
         </div>
       )}
+
+      {ev.skills && <SkillsView skills={ev.skills} quality={ev.quality_score} language={language} timeZone={timeZone} />}
 
       <MentorNote defaultLanguage={language} title="Michael Carter · Senior SOC Analyst · debrief"
         az={<div className="space-y-2 whitespace-pre-line">{ev.explanation.az}</div>}

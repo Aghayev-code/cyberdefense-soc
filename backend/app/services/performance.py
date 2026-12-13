@@ -53,10 +53,12 @@ def sync_ledger(db: Session, user: User) -> None:
         run = runs.get(inv.id)
         scenario = SCENARIOS.get(run.scenario_key) if run else None
         mult = scenario.xp_multiplier if scenario else 1.0
-        pts = round((inv.score_total or 0) * mult)
+        quality = (inv.evaluation or {}).get("quality_score")
+        basis = quality if quality is not None else (inv.score_total or 0)
+        pts = round(basis * mult)
         label = f"{scenario.key} ({scenario.difficulty}) " if scenario else ""
         _add(db, have, user, "investigation", inv.public_id, pts,
-             f"Investigation {inv.public_id} {label}scored {inv.score_total}/100", inv.submitted_at)
+             f"Investigation {inv.public_id} {label}quality {basis}/100 (rubric {inv.score_total}/100)", inv.submitted_at)
     for rep in db.scalars(select(Report).where(Report.created_by_id == user.id, Report.status == "final")):
         _add(db, have, user, "report", rep.public_id, (rep.quality_score or 0) // 2,
              f"Report {rep.public_id} finalized with quality {rep.quality_score}/100", rep.finalized_at or rep.updated_at)

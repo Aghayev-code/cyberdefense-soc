@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.detection import mitre
 from app.investigation import correlation as corr
 from app.investigation import decisions as dec
+from app.investigation import skills as skill_eval
 from app.investigation import intel, playbooks
 from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ScenarioRun, ThreatIndicator, User
 from app.simulation.scenarios import BY_KEY as SCENARIO_BY_KEY
@@ -134,6 +135,8 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "correlation_judgements": dict(inv.correlation_judgements or {}),
         "findings": list(inv.findings or []),
         "decisions": dec.serialize(dec.for_rule(alert.rule_id), inv.decisions or {}),
+        "conclusion": dict(inv.conclusion or {}),
+        "conclusion_parts": [{"key": k, "label": label, "min": n} for k, label, n in skill_eval.CONCLUSION_PARTS],
         "mitre_catalog": [{"id": t.id, "name": t.name, "tactics": [mitre.TACTIC_NAME[x] for x in t.tactics]}
                           for t in sorted(mitre.TECHNIQUES.values(), key=lambda t: t.id)],
         "evidence": [_evidence_out(e) for e in inv.evidence],
@@ -197,8 +200,19 @@ def get_investigation(public_id: str, user: User = Depends(require_permission(Pe
     return workspace(db, _load(db, public_id, user), user)
 
 
+class ConclusionBody(StrictModel):
+    alert_summary: str = Field("", max_length=4000)
+    objective: str = Field("", max_length=4000)
+    evidence_summary: str = Field("", max_length=4000)
+    timeline_findings: str = Field("", max_length=4000)
+    related_events: str = Field("", max_length=4000)
+    reasoning: str = Field("", max_length=6000)
+    next_steps: str = Field("", max_length=4000)
+
+
 class WorkspaceUpdate(StrictModel):
     notes: str | None = Field(None, max_length=20_000)
+    conclusion_draft: ConclusionBody | None = None
     checklist: dict[str, bool] | None = None
     mitre_selected: list[str] | None = Field(None, max_length=20)
 
@@ -222,13 +236,16 @@ def update_investigation(public_id: str, body: WorkspaceUpdate, user: User = Dep
         for k, done in body.checklist.items():
             state[k] = {"done": done, "at": now.isoformat()}
         inv.checklist = state
+    if body.conclusion_draft is not None:
+        inv.conclusion = body.conclusion_draft.model_dump()
     if body.mitre_selected is not None:
         unknown = [t for t in body.mitre_selected if t not in mitre.TECHNIQUES]
         if unknown:
             raise api_error(422, "invalid_technique", f"Unknown technique(s): {', '.join(unknown)}.")
         inv.mitre_selected = list(dict.fromkeys(body.mitre_selected))
     db.commit()
-    return {"notes_updated_at": inv.notes_updated_at, "checklist": inv.checklist, "mitre_selected": inv.mitre_selected}
+    return {"notes_updated_at": inv.notes_updated_at, "checklist": inv.checklist, "mitre_selected": inv.mitre_selected,
+            "conclusion": inv.conclusion or {}}
 
 
 @router.get("/investigations/{public_id}/correlation")
@@ -590,7 +607,8 @@ def decision_hint(public_id: str, decision_id: str, request: Request,
 
 class SubmitBody(StrictModel):
     verdict: Literal["true_positive", "false_positive", "benign_positive", "inconclusive"]
-    justification: str = Field(max_length=10_000)
+    justification: str | None = Field(None, max_length=10_000)
+    conclusion: ConclusionBody | None = None
     escalate: bool
     escalation_reason: str | None = Field(None, max_length=5000)
 
@@ -601,7 +619,8 @@ def submit(public_id: str, body: SubmitBody, request: Request,
     inv = _load(db, public_id, user, write=True)
     try:
         ev = svc.submit(db, inv, user, verdict=body.verdict, justification=body.justification, escalate=body.escalate,
-                        escalation_reason=body.escalation_reason)
+                        escalation_reason=body.escalation_reason,
+                        conclusion=body.conclusion.model_dump() if body.conclusion else None)
     except (svc.InvestigationError, alert_svc.TransitionError) as e:
         raise api_error(e.status, e.code, e.message)
     _audit(db, request, user, Act.SUBMIT, public_id, {"verdict": body.verdict, "escalate": body.escalate, "score": ev["total"],

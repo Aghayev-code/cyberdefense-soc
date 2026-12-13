@@ -650,6 +650,20 @@ export interface Evaluation {
   evidence_stats: { collected: number; log_events: number; relevant: number; beyond_alert: number; context_items: number }
   checklist: { done: number; total: number }
   duration_seconds: number | null
+  quality_score?: number | null
+  skills?: SkillEvaluation
+}
+
+export type SkillCategory = 'evidence_collection' | 'log_analysis' | 'correlation' | 'timeline' | 'decision_making' | 'classification' | 'reasoning'
+
+export interface SkillEvaluation {
+  categories: Record<SkillCategory, { score: number | null; max: number; label: Bilingual; explanation: Bilingual }>
+  overall: number | null
+  decisions: { id: string; prompt: string; choice: string | null; quality: 'best' | 'acceptable' | 'poor' | null; points: number; hint_used: boolean; best_option: string }[]
+  missed_evidence: { event_id: string; timestamp: string; summary: string; in_alert: boolean }[]
+  unnecessary_steps: Bilingual[]
+  recommended_topics: { key: string; title: string; because: SkillCategory }[]
+  note: Bilingual
 }
 
 export interface InvestigationSummary {
@@ -679,6 +693,8 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   correlation_judgements: Record<string, CorrelationJudgement>
   findings: Finding[]
   decisions: DecisionPoint[]
+  conclusion: Partial<Record<ConclusionKey, string>>
+  conclusion_parts: { key: ConclusionKey; label: string; min: number }[]
   mitre_catalog: { id: string; name: string; tactics: string[] }[]
   evidence: EvidenceRecord[]
   timeline: TimelineEntry[]
@@ -1100,3 +1116,5 @@ export interface DecisionPoint {
     feedback: { assessment: DecisionAssessment; why: string; consequence: string; evidence: string; missing: string; next_step: string }
   } | null
 }
+
+export type ConclusionKey = 'alert_summary' | 'objective' | 'evidence_summary' | 'timeline_findings' | 'related_events' | 'reasoning' | 'next_steps'

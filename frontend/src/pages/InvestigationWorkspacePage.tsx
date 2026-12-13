@@ -10,7 +10,8 @@ import { RelatedEventsPanel } from '../components/investigation/EventPanels'
 import { TimelinePanel } from '../components/investigation/TimelinePanel'
 import { EvaluationView } from '../components/investigation/EvaluationView'
 import { CollectDialog, Panel, type CollectRequest } from '../components/investigation/shared'
-import { EvidencePanel, NotesPanel, VerdictPanel } from '../components/investigation/WorkPanels'
+import { EvidencePanel, NotesPanel } from '../components/investigation/WorkPanels'
+import { VerdictPanel } from '../components/investigation/ConclusionPanel'
 import { EventDetailDrawer } from '../components/logs/EventDetailDrawer'
 import { SeverityBadge } from '../components/soc/badges'
 import { Callout } from '../components/ui/Callout'
@@ -23,7 +24,7 @@ import type { InvestigationWorkspace } from '../lib/types'
 const SECTIONS: [string, string][] = [
   ['overview', 'Alert Overview'], ['decisions', 'Decision Points'], ['related-events', 'Related Events'], ['timeline', 'Timeline'], ['source', 'Source'],
   ['destination', 'Destination'], ['user-host', 'User / Host'], ['correlation', 'Correlation'], ['mitre', 'MITRE ATT&CK'],
-  ['evidence', 'Evidence'], ['notes', 'Notes & Checklist'], ['verdict', 'Verdict'],
+  ['evidence', 'Evidence'], ['notes', 'Notes & Checklist'], ['verdict', 'Conclusion'],
 ]
 
 export function InvestigationWorkspacePage() {
@@ -120,7 +121,7 @@ export function InvestigationWorkspacePage() {
           <MitrePanel ws={ws} onSaved={(sel) => patch({ mitre_selected: sel })} />
           <EvidencePanel ws={ws} timeZone={user.timezone} onUpdate={setWs} requestCollect={setCollect} />
           <NotesPanel ws={ws} timeZone={user.timezone} onSaved={patch} />
-          <VerdictPanel ws={ws} onSubmitted={(w) => { setWs(w); window.setTimeout(() => document.getElementById('evaluation')?.scrollIntoView({ block: 'start' }), 50) }} />
+          <VerdictPanel ws={ws} timeZone={user.timezone} onSubmitted={(w) => { setWs(w); window.setTimeout(() => document.getElementById('evaluation')?.scrollIntoView({ block: 'start' }), 50) }} />
         </div>
       </div>
 

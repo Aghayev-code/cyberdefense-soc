@@ -90,6 +90,7 @@ def test_file_hash_scenario_end_to_end_reveals_answer_only_after_submit(analyst_
         "escalate": True, "escalation_reason": "Malicious program executed on the workstation; host must be isolated."})
     assert sub.status_code == 200, sub.text
     score = sub.json()["evaluation"]["total"]
+    quality = sub.json()["evaluation"]["quality_score"]
 
     detail = analyst_client.get("/api/scenarios/SCN-04").json()
     assert detail["runs"][0]["status"] == "completed" and detail["runs"][0]["score"] == score
@@ -101,7 +102,7 @@ def test_file_hash_scenario_end_to_end_reveals_answer_only_after_submit(analyst_
     assert catalog["SCN-04"]["completed"] == 1 and catalog["SCN-04"]["best_score"] == score
 
     p = analyst_client.get("/api/performance/me").json()
-    assert p["xp"] == round(score * 1.25)
+    assert p["xp"] == round(quality * 1.25)
     assert p["scenarios"]["completed"] == 1 and p["investigations"]["graded"] == 1
     assert p["investigations"]["accuracy"] == 1.0 and p["investigations"]["escalation_quality"] == 1.0
     assert p["streak"]["current"] == 1 and p["ledger"][0]["source_ref"] == inv_id

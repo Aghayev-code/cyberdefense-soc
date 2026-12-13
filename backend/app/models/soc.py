@@ -120,6 +120,7 @@ class Investigation(Base):
     correlation_judgements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     findings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
     decisions: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    conclusion: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")  # structured report (draft until submitted)
     # ---- submission
     verdict: Mapped[str | None] = mapped_column(String(24), nullable=True)
     justification: Mapped[str | None] = mapped_column(Text, nullable=True)

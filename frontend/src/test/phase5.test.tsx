@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AlertDetail, Evaluation, InvestigationWorkspace } from '../lib/types'
+import { CONCLUSION_PARTS, FULL_CONCLUSION } from './wsFixture'
 import { makeUser, mockFetch, renderApp } from './utils'
 
 const JUNIOR = makeUser({ permissions: ['events:read', 'alerts:read', 'alerts:triage', 'investigations:work', 'rules:read', 'profile:manage_own'] })
@@ -29,7 +30,7 @@ function ws(o: Partial<InvestigationWorkspace> = {}): InvestigationWorkspace {
     verdict: null, score_total: null, outcome: null, evidence_count: 0, duration_seconds: null, can_edit: true, alert_detail: ALERT,
     playbook: { key: 'PB-01', name: 'Failed Logins', triggers: ['CDS-DR-001'], trigger_text: 'failed logons', objective: 'Decide whether the logons are an attack.',
       checks: [{ id: 'pb1-source', text: 'Identify the source', hint: 'internal or external?' }], logs: [], evidence: [], escalation_criteria: [], outcomes: {}, documentation: [], mitre: [], az_summary: 'Mənbəni yoxla.' },
-    checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], correlation_judgements: {}, findings: [], decisions: [], mitre_catalog: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }],
+    checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], correlation_judgements: {}, findings: [], decisions: [], conclusion: {}, conclusion_parts: CONCLUSION_PARTS, mitre_catalog: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }],
     evidence: [], timeline: [], source_info: { ip: '203.0.113.7', hostname: null, internal: false, asset: null, intel: { matches: [], summary: 'No reputation data.', sightings: { events: 0, first_seen: null, last_seen: null, hosts: [] } } },
     destination_info: null, host_info: null, submission: null, evaluation: null, review: null, ...o,
   }
@@ -54,12 +55,22 @@ function routes(user = JUNIOR, extra: (url: string, init?: RequestInit) => { sta
 }
 
 describe('investigation workspace', () => {
+  it('blocks submission until every conclusion section is long enough', async () => {
+    routes()
+    renderApp('/investigations/INV-0000000001')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('radio', { name: /True Positive/ }))
+    expect(screen.getByText(/Alert summary: at least 20 characters \(0\)/)).toBeInTheDocument()
+    expect(screen.getByText(/\+6 more/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit investigation' })).toBeDisabled()
+  })
+
   it('renders all eleven panels and no answer key before submission', async () => {
     routes()
     renderApp('/investigations/INV-0000000001')
     expect(await screen.findByRole('heading', { name: /Alert Overview/ })).toBeInTheDocument()
     for (const name of ['Related Events', 'Timeline', 'Source Information', 'Destination Information', 'User / Host Context', 'Event Correlation',
-      'MITRE ATT&CK Mapping', 'Evidence Collection', 'Investigation Notes', 'Final Verdict & Escalation']) {
+      'MITRE ATT&CK Mapping', 'Evidence Collection', 'Investigation Notes', 'Conclusion & Verdict', 'Decision Points']) {
       expect(screen.getByRole('heading', { name: new RegExp(name.replace(/[/&]/g, '.')) })).toBeInTheDocument()
     }
     expect(screen.queryByText(/Expected verdict/)).not.toBeInTheDocument()
@@ -81,13 +92,14 @@ describe('investigation workspace', () => {
     expect(JSON.parse(String(call[1]!.body))).toMatchObject({ event_id: 'EVT-000000000001', description: 'First failed logon from the external source' })
   })
 
-  it('requires justification and escalation reason, then submits after confirmation', async () => {
+  it('requires the conclusion and escalation reason, then submits after confirmation', async () => {
     const fetchMock = routes(JUNIOR, (url, init) => url.endsWith('/submit') && init?.method === 'POST'
-      ? { status: 200, body: ws({ status: 'submitted', evaluation: EVAL, submission: { verdict: 'true_positive', justification: 'x'.repeat(60), escalate: true, escalation_reason: 'y'.repeat(25), submitted_at: '', duration_seconds: 600 } }) } : null)
+      ? { status: 200, body: ws({ status: 'submitted', evaluation: EVAL, submission: { verdict: 'true_positive', justification: 'x'.repeat(60), escalate: true, escalation_reason: 'y'.repeat(25), submitted_at: '', duration_seconds: 600 } }) }
+      : url.endsWith('/investigations/INV-0000000001') ? { status: 200, body: ws({ conclusion: FULL_CONCLUSION }) } : null)
     renderApp('/investigations/INV-0000000001')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: /True Positive/ }))
-    await user.type(screen.getByLabelText('Justification'), 'j.smith had 12 failures from 203.0.113.7 then a success, see EVD-0001 and 4624.')
+    expect(screen.getByLabelText('6. Analyst reasoning')).toHaveValue(FULL_CONCLUSION.reasoning)
     await user.click(screen.getByLabelText(/Escalate to Tier 2/))
     expect(screen.getByRole('button', { name: 'Submit investigation' })).toBeDisabled()
     await user.type(screen.getByLabelText('Escalation reason'), 'Account compromise likely; reset and scope the host.')
@@ -96,7 +108,8 @@ describe('investigation workspace', () => {
     expect(await screen.findByText('Correct conclusion, strong evidence')).toBeInTheDocument()
     expect(screen.getByText('88')).toBeInTheDocument()
     const body = JSON.parse(String(fetchMock.mock.calls.find(([u]) => String(u).endsWith('/submit'))![1]!.body))
-    expect(body).toMatchObject({ verdict: 'true_positive', escalate: true })
+    expect(body).toMatchObject({ verdict: 'true_positive', escalate: true, conclusion: { reasoning: FULL_CONCLUSION.reasoning!.trim() } })
+    expect(body.justification).toBeUndefined()
   })
 })
 

@@ -1,16 +1,13 @@
 import { ChevronDown, ChevronRight, Search, ShieldCheck, ShieldAlert, Star, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { EVIDENCE_TYPE_LABEL, VERDICT_HELP, VERDICT_LABEL } from '../../config/investigation'
+import { EVIDENCE_TYPE_LABEL } from '../../config/investigation'
 import { api } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { formatDateTime } from '../../lib/format'
-import type { EvidenceRecord, IntelLookup, InvestigationWorkspace, Verdict } from '../../lib/types'
+import type { EvidenceRecord, IntelLookup, InvestigationWorkspace } from '../../lib/types'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
-import { Callout } from '../ui/Callout'
 import { Field, Input } from '../ui/Field'
-import { Modal } from '../ui/Modal'
 import { IntelVerdict } from './ContextPanels'
 import { AnnotationEditor, describeCustody, FindingsManager, matchesFilter, RELEVANCE, RelevanceBadge, type EvidenceFilter } from './EvidenceParts'
 import { Panel, type CollectRequest } from './shared'
@@ -243,107 +240,6 @@ export function NotesPanel({ ws, timeZone, onSaved }: { ws: InvestigationWorkspa
           </div>
         ) : <p className="text-xs text-fg-muted">No playbook is mapped to this rule; follow the general triage steps in the Learning Center.</p>}
       </div>
-    </Panel>
-  )
-}
-
-// ------------------------------------------------------------------ verdict
-
-const VERDICTS: Verdict[] = ['true_positive', 'benign_positive', 'false_positive', 'inconclusive']
-
-export function VerdictPanel({ ws, onSubmitted }: { ws: InvestigationWorkspace; onSubmitted: (w: InvestigationWorkspace) => void }) {
-  const [verdict, setVerdict] = useState<Verdict | null>(null)
-  const [justification, setJustification] = useState('')
-  const [escalate, setEscalate] = useState(false)
-  const [reason, setReason] = useState('')
-  const [confirm, setConfirm] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  if (ws.submission) {
-    const s = ws.submission
-    return (
-      <Panel id="verdict" n={12} title="Final Verdict & Escalation" description="Submitted; the decision is locked.">
-        <dl className="space-y-2 text-sm">
-          <div><dt className="text-xs text-fg-subtle">Verdict</dt><dd className="font-medium">{VERDICT_LABEL[s.verdict]}</dd></div>
-          <div><dt className="text-xs text-fg-subtle">Escalation</dt><dd>{s.escalate ? `Escalated to Tier 2: ${s.escalation_reason}` : 'Not escalated'}</dd></div>
-          {ws.incident && <div><dt className="text-xs text-fg-subtle">Incident</dt><dd><Link to={`/incidents/${ws.incident.public_id}`} className="font-mono text-accent hover:underline">{ws.incident.public_id}</Link> <span className="text-xs text-fg-muted">({ws.incident.status})</span></dd></div>}
-          <div><dt className="text-xs text-fg-subtle">Justification</dt><dd className="whitespace-pre-wrap text-xs text-fg-muted">{s.justification}</dd></div>
-        </dl>
-      </Panel>
-    )
-  }
-  if (!ws.can_edit) {
-    return <Panel id="verdict" n={12} title="Final Verdict & Escalation"><p className="text-xs text-fg-muted">The assigned analyst has not submitted yet.</p></Panel>
-  }
-
-  const active = ws.evidence.filter((e) => !e.retracted_at).length
-  const problems = [
-    !verdict && 'Choose a verdict.',
-    justification.trim().length < 50 && `Justification needs at least 50 characters (${justification.trim().length}).`,
-    escalate && reason.trim().length < 20 && 'Escalation reason needs at least 20 characters.',
-  ].filter(Boolean) as string[]
-
-  const submit = async () => {
-    if (!verdict) return
-    setBusy(true)
-    setError(null)
-    try {
-      onSubmitted(await api.submitInvestigation(ws.public_id, { verdict, justification: justification.trim(), escalate, escalation_reason: escalate ? reason.trim() : null }))
-      setConfirm(false)
-    } catch (x) {
-      setError(x instanceof Error ? x.message : 'Submission failed.')
-      setConfirm(false)
-    } finally { setBusy(false) }
-  }
-
-  return (
-    <Panel id="verdict" n={12} title="Final Verdict & Escalation" description="Your conclusion is graded only after you submit. It cannot be changed afterwards.">
-      <fieldset>
-        <legend className="mb-2 text-xs font-medium">Verdict</legend>
-        <div className="grid gap-2 md:grid-cols-2">
-          {VERDICTS.map((v) => (
-            <label key={v} className={cn('flex cursor-pointer gap-2 rounded-md border p-3 text-xs', verdict === v ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong')}>
-              <input type="radio" name="verdict" value={v} checked={verdict === v} onChange={() => setVerdict(v)} className="mt-0.5" />
-              <span><span className="block text-sm font-medium">{VERDICT_LABEL[v]}</span><span className="text-fg-muted">{VERDICT_HELP[v]}</span></span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="mt-4">
-        <Field label="Justification" htmlFor="justification" hint="State the facts that support the verdict: who, what, where, when. Reference evidence IDs (EVD-…) and event codes.">
-          <textarea id="justification" rows={6} className={textarea} value={justification} onChange={(e) => setJustification(e.target.value)} />
-        </Field>
-        <p className="mt-1 text-[11px] text-fg-subtle">{justification.trim().length} characters · {active} evidence item(s)</p>
-      </div>
-      <div className="mt-4 rounded-md border border-line p-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={escalate} onChange={(e) => setEscalate(e.target.checked)} /> Escalate to Tier 2 / incident response
-        </label>
-        {escalate && (
-          <div className="mt-3">
-            <Field label="Escalation reason" htmlFor="esc-reason" hint="What Tier 2 needs to act on: scope, affected accounts and hosts, urgency.">
-              <textarea id="esc-reason" rows={3} className={textarea} value={reason} onChange={(e) => setReason(e.target.value)} />
-            </Field>
-          </div>
-        )}
-      </div>
-      {active === 0 && <Callout tone="warning" className="mt-3">You have not collected any evidence. A verdict without evidence will be graded as incomplete.</Callout>}
-      {error && <Callout tone="error" className="mt-3">{error}</Callout>}
-      <div className="mt-4 flex items-center gap-3">
-        <Button disabled={problems.length > 0} onClick={() => setConfirm(true)}>Submit investigation</Button>
-        {problems.length > 0 && <span className="text-xs text-fg-subtle">{problems[0]}</span>}
-      </div>
-      <Modal open={confirm} onClose={() => setConfirm(false)} title="Submit investigation?">
-        <p className="text-sm text-fg-muted">
-          Verdict <span className="font-medium text-fg">{verdict && VERDICT_LABEL[verdict]}</span>, {escalate ? 'escalated to Tier 2' : 'not escalated'}, with {active} evidence item(s).
-          The alert will be {escalate ? 'escalated' : 'resolved'} and your answer graded. This cannot be undone.
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirm(false)}>Keep working</Button>
-          <Button onClick={() => void submit()} loading={busy}>Submit</Button>
-        </div>
-      </Modal>
     </Panel>
   )
 }

@@ -192,8 +192,8 @@ export const api = {
   investigations: (scope: 'mine' | 'all', status: 'open' | 'submitted' | 'all', page = 1) =>
     request<Page<InvestigationSummary>>(`/investigations?scope=${scope}&status=${status}&page=${page}&page_size=50`),
   investigation: (id: string) => request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}`),
-  updateInvestigation: (id: string, body: { notes?: string; checklist?: Record<string, boolean>; mitre_selected?: string[] }) =>
-    request<{ notes_updated_at: string | null; checklist: InvestigationWorkspace['checklist']; mitre_selected: string[] }>(`/investigations/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  updateInvestigation: (id: string, body: { notes?: string; checklist?: Record<string, boolean>; mitre_selected?: string[]; conclusion_draft?: InvestigationWorkspace['conclusion'] }) =>
+    request<{ notes_updated_at: string | null; checklist: InvestigationWorkspace['checklist']; mitre_selected: string[]; conclusion: InvestigationWorkspace['conclusion'] }>(`/investigations/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   correlate: (id: string, field: string, value: string, minutes: number) =>
     request<CorrelationResult>(`/investigations/${encodeURIComponent(id)}/correlation?field=${field}&value=${encodeURIComponent(value)}&minutes=${minutes}`),
   correlationRelated: (id: string, minutes: number) =>
@@ -228,7 +228,7 @@ export const api = {
     request<{ decisions: DecisionPoint[] }>(`/investigations/${encodeURIComponent(id)}/decisions/${encodeURIComponent(did)}/hint`, { method: 'POST' }),
   verifyEvidence: (id: string, evd: string) =>
     request<{ evidence_id: string; intact: boolean; sha256: string }>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/verify`, { method: 'POST' }),
-  submitInvestigation: (id: string, body: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason?: string | null }) =>
+  submitInvestigation: (id: string, body: { verdict: Verdict; justification?: string; conclusion?: InvestigationWorkspace['conclusion']; escalate: boolean; escalation_reason?: string | null }) =>
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/submit`, { method: 'POST', body }),
   reviewInvestigation: (id: string, note: string) =>
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/review`, { method: 'POST', body: { note } }),
