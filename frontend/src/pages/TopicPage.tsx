@@ -7,6 +7,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Callout } from '../components/ui/Callout'
 import { Spinner } from '../components/ui/Spinner'
+import { DIFFICULTY_TONE } from '../config/training'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
@@ -164,8 +165,25 @@ export function TopicPage() {
             Cavabı öz sözlərinizlə yazın, sonra nümunə cavabla müqayisə edin. Bu suallar bal vermir: məqsəd mövzunu nə qədər başa düşdüyünüzü özünüz görməkdir.
           </p>
           <ol className="mt-3 space-y-5">
-            {topic.written.map((w, i) => <WrittenQuestion key={`${topic.key}-${w.id}`} topicKey={topic.key} n={i + 1} id={w.id} text={w.text} />)}
+            {topic.written.map((w, i) => <WrittenQuestion key={`${topic.key}-${w.id}`} topicKey={topic.key} n={i + 1} id={w.id} text={w.text} saved={w.saved} timeZone={user.timezone} />)}
           </ol>
+        </section>
+      )}
+
+      {topic.practice.length > 0 && (
+        <section className="rounded-lg border border-line bg-surface p-5" aria-labelledby="practice-title">
+          <h3 id="practice-title" className="text-sm font-semibold">Practise this topic in a scenario</h3>
+          <p className="mt-0.5 text-xs text-fg-subtle" lang="az">Bu mövzunu sintetik, təhlükəsiz bir alert üzərində tətbiq edin. Cavablar yalnız araşdırmanı təqdim etdikdən sonra göstərilir.</p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {topic.practice.map((s) => (
+              <li key={s.key}>
+                <Link to={`/learning/scenarios/${s.key}`} className="flex h-full items-start justify-between gap-2 rounded-md border border-line px-3 py-2.5 hover:border-accent">
+                  <span><span className="mr-1.5 font-mono text-[11px] text-fg-subtle">{s.key}</span><span className="text-sm font-medium">{s.title}</span></span>
+                  <Badge tone={DIFFICULTY_TONE[s.difficulty]}>{s.difficulty}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

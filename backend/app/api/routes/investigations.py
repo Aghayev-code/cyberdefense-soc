@@ -288,7 +288,7 @@ def correlation_explain(public_id: str, a: str = Query(min_length=3, max_length=
         raise api_error(404, "not_found", "Event not found.")
     if ea.id == eb.id:
         raise api_error(422, "same_event", "Choose two different events.")
-    return {"a": EventSummary.model_validate(ea).model_dump(), "b": EventSummary.model_validate(eb).model_dump(), **corr.explain_pair(ea, eb)}
+    return {"a": EventSummary.model_validate(ea).model_dump(), "b": EventSummary.model_validate(eb).model_dump(), **corr.explain_pair(ea, eb, db)}
 
 
 class JudgementBody(StrictModel):

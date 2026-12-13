@@ -996,7 +996,8 @@ export interface TopicDetail extends TopicStatus {
   terms: { term: string; definition: string }[]
   examples: { label: string; description: string; path: string }[]
   questions: { id: string; text: string; options: string[] }[]
-  written: { id: string; text: string }[]
+  written: { id: string; text: string; saved: SavedWritten | null }[]
+  practice: { key: string; title: string; difficulty: 'beginner' | 'intermediate' | 'advanced' }[]
   pass_mark: number
   nav: { previous: string | null; next: string | null }
   history: { correct: number; total: number; passed: boolean; created_at: string }[]
@@ -1006,6 +1007,21 @@ export interface WrittenReveal {
   id: string
   model_answer: string
   key_points: string[]
+  updated_at?: string
+}
+
+export interface SavedWritten {
+  answer: string
+  covered: number[]
+  updated_at: string
+  model_answer: string
+  key_points: string[]
+}
+
+export interface GlossaryEntry {
+  term: string
+  definitions: string[]
+  topics: { key: string; title: string }[]
 }
 
 export interface CheckResult {
@@ -1096,6 +1112,20 @@ export interface Performance {
   scenarios: { total: number; completed: number; attempts: number }
   ledger: { source_type: 'investigation' | 'report' | 'learning'; source_ref: string; points: number; reason: string; occurred_at: string }[]
   rules: string[]
+  workspace: WorkspaceStats
+}
+
+export interface WorkspaceStats {
+  assessed: number
+  average_skills: number | null
+  average_quality: number | null
+  categories: Record<SkillCategory, { label: Bilingual; average: number | null }>
+  accuracy: { classification: number | null; evidence: number | null; correlation: number | null; decisions: number | null }
+  by_difficulty: Record<'beginner' | 'intermediate' | 'advanced', { scenarios_total: number; scenarios_completed: number; average_quality: number | null }>
+  weakest: { key: SkillCategory; label: Bilingual; average: number }[]
+  frequent_mistakes: { text: Bilingual; count: number }[]
+  trend: { id: string; submitted_at: string; skills: number | null; quality: number | null }[]
+  improvement: number | null
 }
 
 export type DecisionAssessment = 'appropriate' | 'partly_appropriate' | 'not_appropriate'

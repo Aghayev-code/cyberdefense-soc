@@ -9,6 +9,7 @@ import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { MentorNote } from '../components/ui/MentorNote'
 import { Spinner } from '../components/ui/Spinner'
+import { WorkspaceStats } from '../components/performance/WorkspaceStats'
 import { OUTCOME_LABEL, VERDICT_LABEL } from '../config/investigation'
 import { XP_SOURCE_LABEL } from '../config/training'
 import { api } from '../lib/api'
@@ -131,6 +132,8 @@ export function PerformancePage() {
           )}
         </Card>
       </div>
+
+      <WorkspaceStats w={p.workspace} language={user.explanation_language} timeZone={user.timezone} />
 
       <MentorNote defaultLanguage={user.explanation_language} az={advice.az} en={advice.en} />
 

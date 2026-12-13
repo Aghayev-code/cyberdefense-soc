@@ -406,6 +406,21 @@ class LearningAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class WrittenAnswer(Base):
+    """An analyst's own answer to a Learning Center written question, kept so it can be reread and improved."""
+
+    __tablename__ = "written_answers"
+    __table_args__ = (UniqueConstraint("user_id", "topic_key", "question_id", name="uq_written_answer"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    topic_key: Mapped[str] = mapped_column(String(32))
+    question_id: Mapped[str] = mapped_column(String(16))
+    answer: Mapped[str] = mapped_column(Text)
+    covered: Mapped[list[int]] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
 class XpEntry(Base):
     """XP ledger: one row per piece of evaluated work. XP is never awarded for clicks or speed."""
 

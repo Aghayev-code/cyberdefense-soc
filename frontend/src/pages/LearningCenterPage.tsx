@@ -6,11 +6,12 @@ import { Badge } from '../components/ui/Badge'
 import { Callout } from '../components/ui/Callout'
 import { Spinner } from '../components/ui/Spinner'
 import { Tabs } from '../components/ui/Tabs'
+import { Glossary } from '../components/learning/Glossary'
 import { DIFFICULTY_TONE } from '../config/training'
 import { api } from '../lib/api'
 import type { ScenarioSummary, TopicSummary } from '../lib/types'
 
-type Tab = 'topics' | 'scenarios'
+type Tab = 'topics' | 'scenarios' | 'glossary'
 
 function Progress({ value, total, label }: { value: number; total: number; label: string }) {
   const pct = total ? Math.round((value / total) * 100) : 0
@@ -27,7 +28,7 @@ function Progress({ value, total, label }: { value: number; total: number; label
 export function LearningCenterPage() {
   const { user } = useAuth()
   const [sp, setSp] = useSearchParams()
-  const tab: Tab = sp.get('tab') === 'scenarios' ? 'scenarios' : 'topics'
+  const tab: Tab = sp.get('tab') === 'scenarios' ? 'scenarios' : sp.get('tab') === 'glossary' ? 'glossary' : 'topics'
   const [topics, setTopics] = useState<TopicSummary[] | null>(null)
   const [scenarios, setScenarios] = useState<ScenarioSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -55,8 +56,8 @@ export function LearningCenterPage() {
             <Progress value={done} total={scenarios.length} label="Scenarios completed" />
           </div>
           <Tabs label="Learning Center sections" value={tab} onChange={(t) => setSp(t === 'topics' ? {} : { tab: t })}
-            tabs={[{ value: 'topics', label: 'Topics', count: topics.length }, { value: 'scenarios', label: 'Scenarios', count: scenarios.length }]} />
-          {tab === 'topics' ? (
+            tabs={[{ value: 'topics', label: 'Topics', count: topics.length }, { value: 'scenarios', label: 'Scenarios', count: scenarios.length }, { value: 'glossary', label: 'Glossary' }]} />
+          {tab === 'glossary' ? <Glossary /> : tab === 'topics' ? (
             <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {topics.map((t, i) => (
                 <li key={t.key}>

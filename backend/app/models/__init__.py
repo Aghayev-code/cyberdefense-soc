@@ -17,12 +17,14 @@ from app.models.soc import (
     LearningAttempt,
     ScenarioRun,
     Shift,
+    WrittenAnswer,
     XpEntry,
     alert_events,
 )
 from app.models.user import User, UserSession
 
 __all__ = [
+    "WrittenAnswer",
     "Alert",
     "Case",
     "CaseEntry",

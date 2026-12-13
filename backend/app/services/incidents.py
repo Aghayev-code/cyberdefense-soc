@@ -79,7 +79,39 @@ def create_from_investigation(db: Session, inv: Investigation, user: User) -> In
                      details={"investigation": inv.public_id, "alert": alert.public_id})
     db.add(AlertActivity(alert_id=alert.id, actor_id=user.id, action="incident_created", note="",
                          details={"incident": inc.public_id}))
+    _transfer_workspace(db, inc, inv, user)
     return inc
+
+
+def _transfer_workspace(db: Session, inc: Incident, inv: Investigation, user: User) -> None:
+    """Carry the analyst's workspace into the incident: other alerts that contain the collected or judged-meaningful
+    events, the findings with their supporting evidence, and the conclusion's timeline and next steps."""
+    from app.models import Event, alert_events
+
+    event_ids = {e.event_id for e in inv.evidence if e.event_id and not e.retracted_at}
+    meaningful = [k for k, v in (inv.correlation_judgements or {}).items() if v.get("meaningful") is True]
+    if meaningful:
+        event_ids |= set(db.scalars(select(Event.id).where(Event.public_id.in_(meaningful))))
+    linked = []
+    if event_ids:
+        for a in db.scalars(select(Alert).join(alert_events, alert_events.c.alert_id == Alert.id)
+                            .where(alert_events.c.event_id.in_(event_ids), Alert.id != inv.alert_id).distinct()):
+            if a not in inc.alerts:
+                inc.alerts.append(a)
+                linked.append(a.public_id)
+    if linked:
+        _incident_update(db, inc, user, "note", f"Related alerts linked from the investigation's evidence: {', '.join(sorted(linked))}.",
+                         details={"alerts": sorted(linked)})
+    lines = []
+    for f in inv.findings or []:
+        ev = [e.public_id for e in inv.evidence if not e.retracted_at and f["id"] in (e.finding_ids or [])]
+        lines.append(f"{f['id']}: {f['text']}" + (f" (evidence {', '.join(ev)})" if ev else " (no evidence linked)"))
+    if lines:
+        _incident_update(db, inc, user, "note", "Analyst findings:\n" + "\n".join(lines), details={"findings": len(lines)})
+    concl = inv.conclusion or {}
+    for key, title in (("timeline_findings", "Timeline from the investigation"), ("next_steps", "Recommended next steps")):
+        if (concl.get(key) or "").strip():
+            _incident_update(db, inc, user, "note", f"{title}:\n{concl[key].strip()}", details={"section": key})
 
 
 def on_investigation_submitted(db: Session, inv: Investigation, user: User) -> Incident | None:

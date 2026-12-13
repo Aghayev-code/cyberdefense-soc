@@ -14,7 +14,8 @@ from app.core.permissions import Permission, has_permission
 from app.db.session import get_db
 from app.detection import lab
 from app.detection.engine import logic_summary, sync_native_rules
-from app.models import DetectionRule, LearningAttempt, User
+from app.models import DetectionRule, LearningAttempt, User, WrittenAnswer
+from app.core.time import utcnow
 from app.schemas.common import StrictModel
 from app.services import audit
 from app.services import performance as perf_svc
@@ -95,7 +96,17 @@ def get_topic(key: str, user: User = Depends(require_permission(Permission.TRAIN
     i = learning.TOPICS.index(t)
     nav = {"previous": learning.TOPICS[i - 1].key if i > 0 else None,
            "next": learning.TOPICS[i + 1].key if i + 1 < len(learning.TOPICS) else None}
-    return {**learning.public(t), **_topic_status(attempts, t.key), "nav": nav,
+    saved = {w.question_id: w for w in db.scalars(select(WrittenAnswer).where(WrittenAnswer.user_id == user.id,
+                                                                            WrittenAnswer.topic_key == t.key))}
+    out = learning.public(t)
+    for q in out["written"]:
+        w, model = saved.get(q["id"]), learning.written_question(t, q["id"])
+        # The model answer is only returned once this analyst has written and saved their own answer.
+        q["saved"] = ({"answer": w.answer, "covered": w.covered, "updated_at": w.updated_at,
+                       "model_answer": model.model_answer, "key_points": list(model.key_points)} if w and model else None)
+    practice = [{"key": s.key, "title": s.title, "difficulty": s.difficulty} for k in learning.PRACTICE.get(t.key, ())
+                if (s := SCENARIOS.get(k))]
+    return {**out, **_topic_status(attempts, t.key), "nav": nav, "practice": practice,
             "pass_mark": math.ceil(learning.PASS_RATIO * len(t.questions) - 1e-9),
             "history": [{"correct": a.correct, "total": a.total, "passed": a.passed, "created_at": a.created_at} for a in attempts[:5]]}
 
@@ -132,16 +143,56 @@ class WrittenBody(StrictModel):
     answer: str = Field(min_length=15, max_length=4000)
 
 
+@router.get("/learning/glossary")
+def get_glossary(_: User = Depends(require_permission(Permission.TRAINING_ACCESS))):
+    return {"items": learning.glossary()}
+
+
+def _saved_answer(db: Session, user: User, key: str, qid: str) -> WrittenAnswer | None:
+    return db.scalar(select(WrittenAnswer).where(WrittenAnswer.user_id == user.id, WrittenAnswer.topic_key == key,
+                                                 WrittenAnswer.question_id == qid))
+
+
 @router.post("/learning/topics/{key}/written/{qid}")
-def written_answer(key: str, qid: str, body: WrittenBody, user: User = Depends(require_permission(Permission.TRAINING_ACCESS))):
-    """Reveal the model answer for a written question, only once the analyst has written their own."""
+def written_answer(key: str, qid: str, body: WrittenBody, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                   db: Session = Depends(get_db)):
+    """Save the analyst's own answer, then reveal the model answer. Rewriting an answer clears the ticked points."""
     t = _topic(key)
     w = learning.written_question(t, qid)
     if w is None:
         raise api_error(404, "not_found", "Question not found.")
     if len(body.answer.split()) < 3:
         raise api_error(422, "answer_too_short", "Write your answer in a few words before comparing it with the model answer.")
-    return {"id": w.id, "model_answer": w.model_answer, "key_points": list(w.key_points)}
+    row = _saved_answer(db, user, t.key, w.id)
+    if row is None:
+        row = WrittenAnswer(user_id=user.id, topic_key=t.key, question_id=w.id, answer=body.answer.strip(), covered=[])
+        db.add(row)
+    else:
+        row.answer, row.covered, row.updated_at = body.answer.strip(), [], utcnow()
+    db.commit()
+    return {"id": w.id, "model_answer": w.model_answer, "key_points": list(w.key_points), "updated_at": row.updated_at}
+
+
+class CoveredBody(StrictModel):
+    covered: list[int] = Field(max_length=20)
+
+
+@router.put("/learning/topics/{key}/written/{qid}/covered")
+def written_covered(key: str, qid: str, body: CoveredBody, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                    db: Session = Depends(get_db)):
+    """Remember which key points of the model answer the analyst says their answer covered (self-assessment, no XP)."""
+    t = _topic(key)
+    w = learning.written_question(t, qid)
+    if w is None:
+        raise api_error(404, "not_found", "Question not found.")
+    row = _saved_answer(db, user, t.key, w.id)
+    if row is None:
+        raise api_error(409, "no_answer", "Write and compare your answer before marking key points.")
+    if any(not 0 <= i < len(w.key_points) for i in body.covered):
+        raise api_error(422, "invalid_point", "One of the key points does not exist.")
+    row.covered = sorted(set(body.covered))
+    db.commit()
+    return {"covered": row.covered}
 
 
 # ---------------------------------------------------------------- Detection Rule Testing Lab

@@ -255,7 +255,7 @@ const ENTRIES: Entry[] = [
   {
     match: starts('/learning'),
     title: 'Learning Center',
-    what: 'Öyrənmə mərkəzi. "Topics" tabında nəzəri mövzular, "Scenarios" tabında praktiki tapşırıqlar var.',
+    what: 'Öyrənmə mərkəzi. "Topics" tabında nəzəri mövzular, "Scenarios" tabında praktiki tapşırıqlar, "Glossary" tabında isə bütün terminlərin izahı var. Hər mövzunun sonunda onu tətbiq edə biləcəyiniz ssenarilər göstərilir.',
     steps: [
       'Tam yenisinizsə: "Topics" tabından əvvəlcə "SOC Fundamentals", "SIEM" və "Windows Event Logs" mövzularını oxuyun.',
       'Sonra "Scenarios" tabına keçin və "beginner" (başlanğıc) səviyyəli ssenari ilə başlayın.',

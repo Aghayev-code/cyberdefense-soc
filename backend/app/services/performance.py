@@ -121,6 +121,7 @@ def summary(db: Session, user: User) -> dict[str, Any]:
     done_scenarios = {r.scenario_key for r in runs if r.status == "completed"}
 
     return {
+        "workspace": workspace_stats(submitted, runs),
         "xp": xp, "level": level_for(xp), "levels": [{"floor": f, "name": n} for f, n in LEVELS],
         "streak": {"current": current, "longest": longest,
                    "active_today": today in {e.occurred_at.date() for e in ledger}},
@@ -145,9 +146,80 @@ def summary(db: Session, user: User) -> dict[str, Any]:
         "ledger": [{"source_type": e.source_type, "source_ref": e.source_ref, "points": e.points, "reason": e.reason,
                     "occurred_at": e.occurred_at} for e in ledger[:20]],
         "rules": [
-            "Investigations with a mentor evaluation: score x difficulty (beginner 1.0, intermediate 1.25, advanced 1.5).",
+            "Investigations with a mentor evaluation: quality score x difficulty (beginner 1.0, intermediate 1.25, advanced 1.5). "
+            "Quality weighs the rubric total and the seven skill categories equally; hints and poor decisions lower it.",
             "Finalized reports: half of the report quality score.",
             f"Learning Center: {learning.XP_PER_TOPIC} XP the first time a knowledge check is passed.",
             "No XP for speed, clicks, retries or ungraded work.",
         ],
+    }
+
+
+def workspace_stats(submitted: list[Investigation], runs: list[ScenarioRun]) -> dict[str, Any]:
+    """Investigation-skill statistics, kept separate from XP: computed only from submitted, evaluated work."""
+    from app.investigation.skills import CATEGORY_LABEL
+
+    assessed = [i for i in submitted if (i.evaluation or {}).get("skills")]
+    cats: dict[str, list[int]] = {k: [] for k in CATEGORY_LABEL}
+    mistakes: dict[str, dict[str, Any]] = {}
+    trend = []
+    for i in assessed:
+        sk = i.evaluation["skills"]
+        for k, v in sk["categories"].items():
+            if v.get("score") is not None and k in cats:
+                cats[k].append(v["score"])
+        for d in sk.get("decisions", []):
+            if d.get("quality") == "poor" or d.get("choice") is None:
+                key = f"decision:{d['id']}"
+                m = mistakes.setdefault(key, {"text": {"en": f"Decision “{d['prompt']}”: poor or no choice",
+                                                       "az": f"Qərar “{d['prompt']}”: zəif seçim və ya cavabsız"}, "count": 0})
+                m["count"] += 1
+        for imp in (i.evaluation or {}).get("improvements", []):
+            key = "imp:" + imp["en"][:80]
+            m = mistakes.setdefault(key, {"text": imp, "count": 0})
+            m["count"] += 1
+        if sk.get("missed_evidence"):
+            m = mistakes.setdefault("missed", {"text": {"en": "Key events of the activity were not collected as evidence",
+                                                         "az": "Fəaliyyətin əsas hadisələri sübut kimi toplanmayıb"}, "count": 0})
+            m["count"] += 1
+        trend.append({"id": i.public_id, "submitted_at": i.submitted_at, "skills": sk.get("overall"),
+                      "quality": (i.evaluation or {}).get("quality_score")})
+
+    def mean(v: list[int]) -> float | None:
+        return round(sum(v) / len(v), 1) if v else None
+
+    averages = {k: mean(v) for k, v in cats.items()}
+    graded = [i for i in assessed if i.graded]
+    correct = sum(1 for i in graded if (i.evaluation or {}).get("expected_verdict") == i.verdict)
+    from app.simulation.scenarios import BY_KEY as SCN
+    by_diff: dict[str, dict[str, Any]] = {d: {"total": 0, "completed": 0, "quality": []} for d in ("beginner", "intermediate", "advanced")}
+    for s in SCN.values():
+        by_diff[s.difficulty]["total"] += 1
+    done: dict[str, set[str]] = {d: set() for d in by_diff}
+    q_by_inv = {i.id: (i.evaluation or {}).get("quality_score") for i in submitted}
+    for r in runs:
+        s = SCN.get(r.scenario_key)
+        if s and r.status == "completed":
+            done[s.difficulty].add(s.key)
+            if q_by_inv.get(r.investigation_id) is not None:
+                by_diff[s.difficulty]["quality"].append(q_by_inv[r.investigation_id])
+    difficulty = {d: {"scenarios_total": v["total"], "scenarios_completed": len(done[d]), "average_quality": mean(v["quality"])}
+                  for d, v in by_diff.items()}
+    ranked = sorted(((k, v) for k, v in averages.items() if v is not None), key=lambda kv: kv[1])
+    weakest = [{"key": k, "label": {"en": CATEGORY_LABEL[k][0], "az": CATEGORY_LABEL[k][1]}, "average": v} for k, v in ranked[:3] if v < 75]
+    half = len(trend) // 2
+    first = [t["skills"] for t in trend[:half] if t["skills"] is not None]
+    last = [t["skills"] for t in trend[half:] if t["skills"] is not None]
+    return {
+        "assessed": len(assessed),
+        "average_skills": mean([t["skills"] for t in trend if t["skills"] is not None]),
+        "average_quality": mean([t["quality"] for t in trend if t["quality"] is not None]),
+        "categories": {k: {"label": {"en": CATEGORY_LABEL[k][0], "az": CATEGORY_LABEL[k][1]}, "average": v} for k, v in averages.items()},
+        "accuracy": {"classification": _pct(correct, len(graded)), "evidence": averages["log_analysis"],
+                     "correlation": averages["correlation"], "decisions": averages["decision_making"]},
+        "by_difficulty": difficulty,
+        "weakest": weakest,
+        "frequent_mistakes": sorted(mistakes.values(), key=lambda m: -m["count"])[:6],
+        "trend": trend[-12:],
+        "improvement": round(mean(last) - mean(first), 1) if first and last else None,
     }

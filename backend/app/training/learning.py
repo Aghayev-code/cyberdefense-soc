@@ -427,3 +427,32 @@ def grade(t: Topic, answers: dict[str, int]) -> dict:
         results.append({"id": q.id, "chosen": chosen, "correct_option": q.correct, "is_correct": ok, "explanation": q.explanation})
     total = len(t.questions)
     return {"correct": correct, "total": total, "passed": correct / total >= PASS_RATIO, "results": results}
+
+
+# Topic -> scenarios where the topic is practised on real (synthetic) alerts. Every key is checked by tests.
+PRACTICE: dict[str, tuple[str, ...]] = {
+    "soc-fundamentals": ("SCN-01", "SCN-07"),
+    "siem": ("SCN-12", "SCN-02"),
+    "log-analysis": ("SCN-01", "SCN-03"),
+    "windows-logs": ("SCN-11", "SCN-06", "SCN-10"),
+    "linux-logs": ("SCN-01", "SCN-02"),
+    "alert-triage": ("SCN-09", "SCN-10"),
+    "incident-response": ("SCN-05", "SCN-12"),
+    "mitre-attack": ("SCN-03", "SCN-04"),
+    "detection-engineering": ("SCN-09", "SCN-02"),
+    "false-positives": ("SCN-09", "SCN-10"),
+    "evidence-handling": ("SCN-04", "SCN-08"),
+    "reporting": ("SCN-06", "SCN-12"),
+}
+
+
+def glossary() -> list[dict]:
+    """Every key term from every topic, merged by term, with the topics it appears in."""
+    merged: dict[str, dict] = {}
+    for t in TOPICS:
+        for term, definition in t.terms:
+            e = merged.setdefault(term.lower(), {"term": term, "definitions": [], "topics": []})
+            if definition not in e["definitions"]:
+                e["definitions"].append(definition)
+            e["topics"].append({"key": t.key, "title": t.title})
+    return sorted(merged.values(), key=lambda e: e["term"].lower())

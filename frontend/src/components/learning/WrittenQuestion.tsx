@@ -2,7 +2,8 @@ import { CheckCircle2, Lightbulb } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import type { WrittenReveal } from '../../lib/types'
+import { formatDateTime } from '../../lib/format'
+import type { SavedWritten, WrittenReveal } from '../../lib/types'
 import { Button } from '../ui/Button'
 import { Callout } from '../ui/Callout'
 
@@ -10,10 +11,13 @@ const MIN_WORDS = 3
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length
 
 /** A written (open) question: the analyst answers first, then compares with the model answer and ticks the points they covered. */
-export function WrittenQuestion({ topicKey, n, id, text }: { topicKey: string; n: number; id: string; text: string }) {
-  const [answer, setAnswer] = useState('')
-  const [reveal, setReveal] = useState<WrittenReveal | null>(null)
-  const [covered, setCovered] = useState<Record<number, boolean>>({})
+export function WrittenQuestion({ topicKey, n, id, text, saved, timeZone }: {
+  topicKey: string; n: number; id: string; text: string; saved: SavedWritten | null; timeZone: string
+}) {
+  const [answer, setAnswer] = useState(saved?.answer ?? '')
+  const [reveal, setReveal] = useState<WrittenReveal | null>(saved ? { id, model_answer: saved.model_answer, key_points: saved.key_points } : null)
+  const [covered, setCovered] = useState<Record<number, boolean>>(Object.fromEntries((saved?.covered ?? []).map((i) => [i, true])))
+  const [savedAt, setSavedAt] = useState<string | null>(saved?.updated_at ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -21,14 +25,29 @@ export function WrittenQuestion({ topicKey, n, id, text }: { topicKey: string; n
     setBusy(true)
     setError(null)
     try {
-      setReveal(await api.revealWritten(topicKey, id, answer.trim()))
+      const r = await api.revealWritten(topicKey, id, answer.trim())
+      setReveal(r)
+      setCovered({})
+      setSavedAt(r.updated_at ?? null)
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setBusy(false)
     }
   }
-  const restart = () => { setReveal(null); setCovered({}); setAnswer('') }
+  // Rewriting keeps the previous text as a starting point; the saved copy is replaced only when compared again.
+  const restart = () => { setReveal(null); setCovered({}) }
+  const tick = async (i: number, on: boolean) => {
+    const next = { ...covered, [i]: on }
+    setCovered(next)
+    setError(null)
+    try {
+      await api.saveCovered(topicKey, id, Object.entries(next).filter(([, v]) => v).map(([k]) => Number(k)))
+    } catch (e) {
+      setCovered(covered)
+      setError((e as Error).message)
+    }
+  }
   const count = Object.values(covered).filter(Boolean).length
   const enough = words(answer) >= MIN_WORDS && answer.trim().length >= 15
 
@@ -62,7 +81,7 @@ export function WrittenQuestion({ topicKey, n, id, text }: { topicKey: string; n
             <div className="mt-1.5 space-y-1">
               {reveal.key_points.map((k, i) => (
                 <label key={k} className={cn('flex cursor-pointer items-start gap-2 rounded px-2 py-1 text-sm', covered[i] && 'bg-emerald-950/30')}>
-                  <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={!!covered[i]} onChange={(e) => setCovered((c) => ({ ...c, [i]: e.target.checked }))} />
+                  <input type="checkbox" className="mt-0.5 accent-emerald-500" checked={!!covered[i]} onChange={(e) => tick(i, e.target.checked)} />
                   <span>{k}</span>
                 </label>
               ))}
@@ -73,6 +92,7 @@ export function WrittenQuestion({ topicKey, n, id, text }: { topicKey: string; n
               <CheckCircle2 className="size-3.5" aria-hidden /> {count} / {reveal.key_points.length} əsas fikir
             </span>
             <Button size="sm" variant="ghost" onClick={restart}>Yenidən yaz</Button>
+            {savedAt && <span className="text-fg-subtle">Cavabınız yadda saxlanılıb · {formatDateTime(savedAt, timeZone)}</span>}
           </div>
         </div>
       )}

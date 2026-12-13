@@ -23,14 +23,20 @@ const TOPIC: TopicDetail = {
     { id: 'q1', text: 'Uğursuz giriş hansı Event ID-dir?', options: ['4624', '4625'] },
     { id: 'q2', text: 'LogonType 10?', options: ['RDP', 'Xidmət'] },
   ],
-  written: [{ id: 'w1', text: 'LogonType 10 nədir?' }], pass_mark: 2,
+  written: [{ id: 'w1', text: 'LogonType 10 nədir?', saved: null }], pass_mark: 2,
+  practice: [{ key: 'SCN-11', title: 'Suspicious Account Creation', difficulty: 'beginner' }],
   attempts: 0, passed: false, best: null, nav: { previous: 'linux-logs', next: null }, history: [],
 }
 
 describe('Learning Center', () => {
   it('shows plain explanations and reveals a written model answer only after the analyst writes one', async () => {
     let sent: unknown = null
+    let covered: unknown = null
     routes((url, init) => {
+      if (url.endsWith('/written/w1/covered') && init?.method === 'PUT') {
+        covered = JSON.parse(String(init.body))
+        return { status: 200, body: covered }
+      }
       if (url.endsWith('/learning/topics/windows-logs/written/w1') && init?.method === 'POST') {
         sent = JSON.parse(String(init.body))
         return { status: 200, body: { id: 'w1', model_answer: 'Uzaqdan iş masası (RDP) ilə giriş.', key_points: ['RDP', 'Uzaqdan giriş'] } }
@@ -52,6 +58,34 @@ describe('Learning Center', () => {
     expect(sent).toEqual({ answer: 'Uzaqdan masaüstü ilə giriş edilir' })
     await user.click(screen.getByRole('checkbox', { name: 'RDP' }))
     expect(screen.getByText(/1 \/ 2 əsas fikir/)).toBeInTheDocument()
+    await waitFor(() => expect(covered).toEqual({ covered: [0] }))
+    expect(screen.getByRole('link', { name: /Suspicious Account Creation/ })).toHaveAttribute('href', '/learning/scenarios/SCN-11')
+  })
+
+  it('restores a saved written answer with its ticked key points', async () => {
+    const saved = { answer: 'RDP ilə uzaqdan giriş', covered: [1], updated_at: '2026-12-12T09:00:00Z', model_answer: 'Uzaqdan iş masası (RDP) ilə giriş.', key_points: ['RDP', 'Uzaqdan giriş'] }
+    routes((url) => (url.endsWith('/learning/topics/windows-logs') ? { status: 200, body: { ...TOPIC, written: [{ ...TOPIC.written[0], saved }] } } : null))
+    renderApp('/learning/topics/windows-logs')
+    expect(await screen.findByDisplayValue('RDP ilə uzaqdan giriş')).toBeInTheDocument()
+    expect(screen.getByText('Uzaqdan iş masası (RDP) ilə giriş.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Uzaqdan giriş' })).toBeChecked()
+    expect(screen.getByText(/Cavabınız yadda saxlanılıb/)).toBeInTheDocument()
+  })
+
+  it('lists and searches the glossary', async () => {
+    routes((url) => {
+      if (url.endsWith('/learning/glossary')) return { status: 200, body: { items: [
+        { term: 'SIEM', definitions: ['Logları toplayan sistem'], topics: [{ key: 'siem', title: 'SIEM' }] },
+        { term: 'Hash', definitions: ['Faylın barmaq izi'], topics: [{ key: 'evidence-handling', title: 'Evidence Handling' }] }] } }
+      if (url.endsWith('/learning/topics')) return { status: 200, body: { pass_ratio: 0.8, xp_per_topic: 20, items: [] } }
+      if (url.endsWith('/scenarios')) return { status: 200, body: { items: [] } }
+      return null
+    })
+    renderApp('/learning?tab=glossary')
+    expect(await screen.findByText('Faylın barmaq izi')).toBeInTheDocument()
+    await userEvent.setup().type(screen.getByPlaceholderText(/Search terms/), 'barmaq')
+    expect(screen.queryByText('Logları toplayan sistem')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Evidence Handling' })).toHaveAttribute('href', '/learning/topics/evidence-handling')
   })
 
   it('grades a knowledge check on the server and shows explanations only after submitting', async () => {
@@ -185,6 +219,28 @@ const PERF: Performance = {
   scenarios: { total: 10, completed: 2, attempts: 3 },
   ledger: [{ source_type: 'investigation', source_ref: 'INV-1', points: 110, reason: 'Investigation INV-1 SCN-04 (intermediate) scored 88/100', occurred_at: '2026-12-12T09:00:00Z' }],
   rules: ['No XP for speed, clicks, retries or ungraded work.'],
+  workspace: {
+    assessed: 2, average_skills: 64, average_quality: 72,
+    categories: {
+      evidence_collection: { label: { en: 'Evidence collection', az: 'Sübut toplama' }, average: 80 },
+      log_analysis: { label: { en: 'Log analysis', az: 'Log təhlili' }, average: 70 },
+      correlation: { label: { en: 'Correlation', az: 'Korrelyasiya' }, average: 40 },
+      timeline: { label: { en: 'Timeline building', az: 'Zaman xətti' }, average: 60 },
+      decision_making: { label: { en: 'Decision-making', az: 'Qərar vermə' }, average: 75 },
+      classification: { label: { en: 'Final classification', az: 'Yekun təsnifat' }, average: 90 },
+      reasoning: { label: { en: 'Reasoning quality', az: 'Əsaslandırma' }, average: 35 },
+    },
+    accuracy: { classification: 0.5, evidence: 70, correlation: 40, decisions: 75 },
+    by_difficulty: {
+      beginner: { scenarios_total: 4, scenarios_completed: 1, average_quality: 80 },
+      intermediate: { scenarios_total: 5, scenarios_completed: 1, average_quality: 64 },
+      advanced: { scenarios_total: 3, scenarios_completed: 0, average_quality: null },
+    },
+    weakest: [{ key: 'reasoning', label: { en: 'Reasoning quality', az: 'Əsaslandırma' }, average: 35 }],
+    frequent_mistakes: [{ text: { en: 'Too little evidence collected.', az: 'Çox az sübut toplanıb.' }, count: 2 }],
+    trend: [{ id: 'INV-1', submitted_at: '2026-12-12T09:00:00Z', skills: 64, quality: 76 }],
+    improvement: 12,
+  },
 }
 
 describe('My Performance', () => {
@@ -198,6 +254,11 @@ describe('My Performance', () => {
     expect(screen.getByText('3 days')).toBeInTheDocument()
     expect(screen.getByText('+110')).toBeInTheDocument()
     expect(screen.getByRole('meter', { name: 'Evidence' })).toHaveAttribute('aria-valuenow', '22')
+    const skills = screen.getByRole('region', { name: 'Investigation skills' })
+    expect(within(skills).getByRole('meter', { name: 'Reasoning quality' })).toHaveAttribute('aria-valuenow', '35')
+    expect(within(skills).getByRole('link', { name: 'Study the topic' })).toHaveAttribute('href', '/learning/topics/reporting')
+    expect(within(skills).getByText('+12')).toBeInTheDocument()
+    expect(within(skills).getByText('1 / 4')).toBeInTheDocument()
   })
 })
 

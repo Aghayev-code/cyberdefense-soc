@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
@@ -116,6 +116,22 @@ class Profile:
     procs: set[str]
     indicators: set[str]
     types: set[str]
+    ip_hosts: dict[str, str] = field(default_factory=dict)  # address -> host, from the asset inventory
+
+    def with_assets(self, db: Session) -> Profile:
+        """Resolve hosts to their inventory addresses (and addresses to hosts) so a network event from a workstation's
+        IP is linked to process events that only name the workstation."""
+        from app.models import Asset
+
+        rows = db.execute(select(Asset.hostname, Asset.ip_address).where(Asset.ip_address.is_not(None))).all()
+        for hostname, ip in rows:
+            h = _host(hostname)
+            if h in self.hosts or ip in self.ips:
+                self.ip_hosts[ip] = hostname
+                self.ips.add(ip)
+                if h:
+                    self.hosts.add(h)
+        return self
 
     @classmethod
     def of(cls, events: list[Event], alert: Alert | None = None) -> Profile:
@@ -181,7 +197,8 @@ def score_against(e: Event, ref: Profile, delta: timedelta | None) -> dict[str, 
         f"Both happened on {host}." if host and host in ref.hosts
         else ("This event has no host." if not host else f"Host {host} does not appear in the reference events."), WEIGHTS["same_host"])
     add("related_ip", bool(shared_ips),
-        f"Shared IP address: {', '.join(sorted(shared_ips))}." if shared_ips
+        ("Shared IP address: " + ", ".join(f"{ip} (inventory address of {ref.ip_hosts[ip]})" if ip in ref.ip_hosts else ip
+                                           for ip in sorted(shared_ips)) + ".") if shared_ips
         else ("This event has no IP address." if not ips else "None of this event's IP addresses appear in the reference events."),
         WEIGHTS["related_ip"])
     add("related_process", bool(proc_hit),
@@ -225,7 +242,7 @@ def _nearest(times: list[datetime], t: datetime) -> timedelta | None:
 def related(db: Session, alert: Alert, minutes: int) -> dict[str, Any]:
     """Events around the alert that share at least one entity with it, scored and explained."""
     anchor_events = anchors(db, alert)
-    ref = Profile.of(anchor_events, alert)
+    ref = Profile.of(anchor_events, alert).with_assets(db)
     start = (alert.first_event_at or alert.created_at) - timedelta(minutes=minutes)
     end = (alert.last_event_at or alert.created_at) + timedelta(minutes=minutes)
     conds = []
@@ -257,9 +274,12 @@ def related(db: Session, alert: Alert, minutes: int) -> dict[str, Any]:
             "items": items[:CANDIDATE_LIMIT]}
 
 
-def explain_pair(a: Event, b: Event) -> dict[str, Any]:
+def explain_pair(a: Event, b: Event, db: Session | None = None) -> dict[str, Any]:
     """Why event b is, or is not, correlated with event a."""
-    r = score_against(b, Profile.of([a]), b.timestamp - a.timestamp)
+    ref = Profile.of([a])
+    if db is not None:
+        ref.with_assets(db)
+    r = score_against(b, ref, b.timestamp - a.timestamp)
     if not r["correlated"]:
         r["summary"] = ("Not correlated: the two events share no user, host, IP address, process or indicator. "
                         "Being close in time or of a related type is not enough on its own.")

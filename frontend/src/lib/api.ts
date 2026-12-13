@@ -64,6 +64,7 @@ import type {
   TopicDetail,
   TopicSummary,
   WrittenReveal,
+  GlossaryEntry,
 } from './types'
 
 export class ApiError extends Error {
@@ -304,6 +305,9 @@ export const api = {
     request<CheckResult>(`/learning/topics/${encodeURIComponent(key)}/check`, { method: 'POST', body: { answers } }),
   revealWritten: (key: string, id: string, answer: string) =>
     request<WrittenReveal>(`/learning/topics/${encodeURIComponent(key)}/written/${encodeURIComponent(id)}`, { method: 'POST', body: { answer } }),
+  saveCovered: (key: string, id: string, covered: number[]) =>
+    request<{ covered: number[] }>(`/learning/topics/${encodeURIComponent(key)}/written/${encodeURIComponent(id)}/covered`, { method: 'PUT', body: { covered } }),
+  glossary: () => request<{ items: GlossaryEntry[] }>('/learning/glossary'),
   labMeta: () => request<{ datasets: LabDataset[]; rules: LabRule[] }>('/detection/lab/datasets'),
   labRun: (body: { rule_id: string; dataset: string; threshold?: number | null; timeframe_seconds?: number | null }) =>
     request<LabResult>('/detection/lab/run', { method: 'POST', body }),
