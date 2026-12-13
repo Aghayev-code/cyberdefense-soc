@@ -1,4 +1,4 @@
-"""The ten guided training scenarios.
+"""The twelve guided training scenarios.
 
 Public fields (shown before and during the investigation): id, title, difficulty, background,
 log sources, tasks and the rule that raises the initial alert.
@@ -245,6 +245,53 @@ SCENARIOS: tuple[Scenario, ...] = (
             "Bütün uğursuz girişlər bir məlum serverdən gəlir və parol yaxınlarda sıfırlanıb – bu, köhnə kredensialdır, hücum deyil. "
             "Bu, False Positive-dir; tətbiq komandası ilə parolun yenilənməsini koordinasiya et.",
             ("Lockout-ları avtomatik brute force saymaq", "4724 parol sıfırlama eventini axtarmamaq"),
+        ),
+    ),
+    Scenario(
+        "SCN-11", "Suspicious Account Creation", "beginner", "suspicious_account_creation", "CDS-DR-012",
+        "The SIEM reports that a new domain account was created by someone who is not one of the IT administrators. "
+        "Nobody on the IT team remembers an onboarding today. Work out who created the account, from where, and what it did next.",
+        "SIEM bildirir ki, yeni domain hesabını IT administratorlarından olmayan biri yaradıb. IT komandasında bu gün heç kim yeni işçi "
+        "qeydiyyatını xatırlamır. Hesabı kimin, haradan yaratdığını və sonra nə etdiyini müəyyən et.",
+        (W, APP),
+        ("Identify who created the account (SubjectUserName) and the new account's name",
+         "Check how the creator signed in: from where and whether that is normal for them",
+         "Look for an approved request (service desk) covering the new account",
+         "Trace what the new account did after it was created",
+         "Classify the activity and decide on escalation"),
+        Answer(
+            ("A non-IT user signs in over VPN from an address never seen for them", "They log on to SRV-DC01",
+             "A new account is created (4720), given a password (4724) and enabled (4722)",
+             "Minutes later the new account logs on to SRV-FILE01 and SRV-SQL01"),
+            ("VPN gateway log with the unfamiliar source address", "4720 / 4724 / 4722 on SRV-DC01 with the creator",
+             "Identity record showing the creator has no administrative role", "4624 logons of the new account on the servers"),
+            "Hesab yaratmaq adi inzibati işdir, amma kim və necə etdiyi vacibdir. Burada yaradan şəxs IT-dən deyil, tanış olmayan ünvandan "
+            "VPN ilə gəlib və yeni hesab dərhal serverlərə daxil olub. Bu, persistence (gizli giriş yolu) əlamətidir: eskalasiya lazımdır.",
+            ("Yeni hesab yaradılmasını avtomatik onboarding saymaq", "Yaradanın kim olduğunu və haradan daxil olduğunu yoxlamamaq",
+             "Yeni hesabın sonrakı girişlərinə baxmamaq"),
+        ),
+    ),
+    Scenario(
+        "SCN-12", "Multiple Related Security Events", "advanced", "multi_stage_intrusion", "CDS-DR-011",
+        "A program was started from a user's Downloads folder. Within the hour the same workstation also raised network alerts. "
+        "Decide whether these are separate events or one incident, and reconstruct what happened from start to finish.",
+        "İstifadəçinin Downloads qovluğundan proqram işə salınıb. Bir saat ərzində eyni iş stansiyası şəbəkə alertləri də yaradıb. "
+        "Bunların ayrı hadisələr, yoxsa bir insident olduğunu müəyyən et və baş verənləri əvvəldən axıra qədər bərpa et.",
+        (W, APP, NET, FW),
+        ("Identify the program, its hash and how it arrived", "Review what the program started (child processes)",
+         "Find the other alerts for the same host and compare their entities and times",
+         "Reconstruct one timeline across process and network events", "Classify the activity and decide on escalation"),
+        Answer(
+            ("The browser writes an unsigned executable to Downloads", "The user runs it",
+             "It runs whoami, net group \"Domain Admins\" and nltest (discovery)",
+             "The host checks in with 203.0.113.214:8088 every two minutes", "Several hundred MB are uploaded to the same address"),
+            ("Endpoint agent record of the file", "Process creation of the executable and its cmd.exe children",
+             "Network connections to 203.0.113.214:8088", "Firewall records of the large uploads",
+             "Correlation judgements linking the three alerts"),
+            "Üç alert eyni host, eyni proses zənciri və eyni təyinatı paylaşır: bu, bir insidentdir. Hash-ın Threat Intelligence-də olmaması "
+            "faylın təmiz olduğunu göstərmir; davranış (kəşfiyyat, beaconing, böyük yükləmə) özü sübutdur. Host təcrid olunmalı və eskalasiya edilməlidir.",
+            ("Hər alerti ayrı-ayrı bağlamaq", "Threat Intelligence uyğunluğu olmadığına görə faylı təmiz saymaq",
+             "Zaman xəttini yalnız bir log mənbəyindən qurmaq"),
         ),
     ),
 )

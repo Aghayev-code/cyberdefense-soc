@@ -203,4 +203,4 @@ def test_threat_intel_and_playbooks(analyst_client, lead_client, db):
     r = lead_client.patch(f"/api/threat-intel/indicators/{r.json()['public_id']}", json={"active": False, "reason": "False report"})
     assert r.json()["active"] is False
     pbs = analyst_client.get("/api/playbooks").json()
-    assert len(pbs) == 7 and all(p["checks"] and p["escalation_criteria"] and p["outcomes"] for p in pbs)
+    assert len(pbs) == 8 and all(p["checks"] and p["escalation_criteria"] and p["outcomes"] for p in pbs)

@@ -259,6 +259,70 @@ def suspicious_file_hash(rng: random.Random, t: datetime) -> PatternOutput:
     return o
 
 
+def suspicious_account_creation(rng: random.Random, t: datetime) -> PatternOutput:
+    """A non-IT account, signed in over VPN from an unfamiliar address, creates a new account that is then used at once."""
+    o = PatternOutput()
+    actor = _pick_user(rng, exclude={"r.aliyev"})
+    vpn = f"203.0.113.{rng.randint(150, 199)}"
+    new = f"svc-sync{rng.randint(10, 99)}"
+    o.add(APP, _app(t - timedelta(minutes=4), "SRV-APP01", "INFO", "vpn-gateway", "vpn_login", "success",
+                    f"VPN session established for {actor} from {vpn} (first login from this address; MFA push approved)",
+                    user=actor, src_ip=vpn))
+    o.add(W, _win(t, 4624, "SRV-DC01", TargetUserName=actor, TargetDomainName=DOMAIN, LogonType="10", IpAddress="10.20.250.14",
+                  WorkstationName="VPN-POOL", Keywords="Audit Success"))
+    o.add(W, _win(t + timedelta(minutes=2), 4720, "SRV-DC01", SubjectUserName=actor, SubjectDomainName=DOMAIN, TargetUserName=new,
+                  TargetDomainName=DOMAIN, Keywords="Audit Success"))
+    o.add(W, _win(t + timedelta(minutes=2, seconds=8), 4724, "SRV-DC01", SubjectUserName=actor, TargetUserName=new,
+                  TargetDomainName=DOMAIN, Keywords="Audit Success"))
+    o.add(W, _win(t + timedelta(minutes=2, seconds=15), 4722, "SRV-DC01", SubjectUserName=actor, TargetUserName=new,
+                  TargetDomainName=DOMAIN, Keywords="Audit Success"))
+    for k, host in enumerate(["SRV-FILE01", "SRV-SQL01"]):
+        o.add(W, _win(t + timedelta(minutes=9 + k * 4), 4624, host, TargetUserName=new, TargetDomainName=DOMAIN, LogonType="3",
+                      IpAddress="10.20.250.14", WorkstationName="VPN-POOL", Keywords="Audit Success"))
+    o.facts = {"actor": actor, "new_account": new, "vpn_ip": vpn,
+               "key_points": [f"{actor} is not an IT administrator and has no account-management role",
+                              f"{actor} signed in over VPN from {vpn}, an address never seen for this user",
+                              f"{new} was created, given a password and enabled within seconds, with no service-desk request",
+                              f"{new} was used minutes later to log on to SRV-FILE01 and SRV-SQL01"]}
+    return o
+
+
+def multi_stage_intrusion(rng: random.Random, t: datetime) -> PatternOutput:
+    """One intrusion seen through several alerts: download, discovery, beaconing on a non-standard port, then a large upload."""
+    o = PatternOutput()
+    user = _pick_user(rng)
+    ws, ip = WORKSTATIONS[user]
+    fname = "Shipping_Label_8841.exe"
+    path = f"C:\\Users\\{user}\\Downloads\\{fname}"
+    digest = "%064x" % rng.getrandbits(256)  # not in threat intelligence: no lookup will settle it
+    dst = "203.0.113.214"
+    o.add(APP, _app(t - timedelta(seconds=50), ws, "WARN", "endpoint-agent", "file_created", "success",
+                    f"New executable written by msedge.exe: {path} (sha256={digest}, signer=unsigned)",
+                    user=user, file_name=fname, file_path=path, sha256=digest, signer="unsigned"))
+    o.add(W, _win(t, 4688, ws, SubjectUserName=user, SubjectDomainName=DOMAIN, NewProcessName=path, CommandLine=f'"{path}"',
+                  ParentProcessName="C:\\Windows\\explorer.exe", Keywords="Audit Success"))
+    for k, cmd in enumerate(["whoami /all", 'net group "Domain Admins" /domain', "nltest /dclist:cyberdefense.lab"]):
+        o.add(W, _win(t + timedelta(seconds=30 + k * 20), 4688, ws, SubjectUserName=user, SubjectDomainName=DOMAIN,
+                      NewProcessName="C:\\Windows\\System32\\cmd.exe", CommandLine=f"cmd.exe /c {cmd}", ParentProcessName=path,
+                      Keywords="Audit Success"))
+    for k in range(8):
+        tk = t + timedelta(minutes=2 + k * 2, seconds=rng.randint(-3, 3))
+        o.add(NET, _net(tk, rng, ip, dst, 8088, rng.randint(200, 400), rng.randint(150, 900), service="-", duration=rng.uniform(0.2, 0.8)))
+    total = 0
+    for k in range(6):
+        size = rng.randint(38_000_000, 52_000_000)
+        total += size
+        tk = t + timedelta(minutes=24 + k * 3)
+        o.add(NET, _net(tk, rng, ip, dst, 8088, size, rng.randint(3000, 8000), service="-", duration=rng.uniform(60, 150)))
+        o.add(FW, _fw(tk, rng, "accept", ip, dst, 8088, size, rng.randint(3000, 8000), "LAN-to-Internet"))
+    o.facts = {"user": user, "host": ws, "file": fname, "destination_ip": dst, "bytes": total,
+               "key_points": [f"{user} ran the unsigned {fname} from Downloads on {ws}",
+                              "it immediately ran discovery commands (whoami, net group Domain Admins, nltest)",
+                              f"the host then checked in with {dst}:8088 every two minutes",
+                              f"about {total // 1_000_000} MB were uploaded to the same address: one intrusion, three alerts"]}
+    return o
+
+
 # ---------------------------------------------------------------- legitimate look-alikes
 
 def admin_maintenance(rng: random.Random, t: datetime) -> PatternOutput:
@@ -354,7 +418,7 @@ PATTERNS: dict[str, Pattern] = {p.key: p for p in [
     Pattern("brute_force_compromise", TRUE_POSITIVE, True, 15, brute_force_compromise, ("CDS-DR-001",)),
     Pattern("password_spray", TRUE_POSITIVE, True, 12, password_spray, ("CDS-DR-002",)),
     Pattern("encoded_powershell", TRUE_POSITIVE, True, 15, encoded_powershell, ("CDS-DR-003", "CDS-DR-005")),
-    Pattern("privileged_misuse", TRUE_POSITIVE, True, 10, privileged_misuse, ("CDS-DR-004", "CDS-DR-009")),
+    Pattern("privileged_misuse", TRUE_POSITIVE, True, 10, privileged_misuse, ("CDS-DR-004", "CDS-DR-009", "CDS-DR-012")),
     Pattern("c2_beacon", TRUE_POSITIVE, True, 185, c2_beacon, ("CDS-DR-005",)),
     Pattern("data_exfiltration", TRUE_POSITIVE, True, 50, data_exfiltration, ("CDS-DR-008",)),
     Pattern("web_attack", TRUE_POSITIVE, False, 8, web_attack, ("CDS-DR-007",)),
@@ -364,4 +428,6 @@ PATTERNS: dict[str, Pattern] = {p.key: p for p in [
     Pattern("backup_transfer", BENIGN_POSITIVE, False, 55, backup_transfer, ("CDS-DR-008",)),
     Pattern("service_account_lockout", FALSE_POSITIVE, False, 25, service_account_lockout, ("CDS-DR-006",)),
     Pattern("approved_software_install", BENIGN_POSITIVE, False, 6, approved_software_install, ("CDS-DR-011",)),
+    Pattern("suspicious_account_creation", TRUE_POSITIVE, True, 16, suspicious_account_creation, ("CDS-DR-012",)),
+    Pattern("multi_stage_intrusion", TRUE_POSITIVE, True, 45, multi_stage_intrusion, ("CDS-DR-011", "CDS-DR-005", "CDS-DR-008")),
 ]}

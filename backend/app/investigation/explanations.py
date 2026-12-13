@@ -123,6 +123,31 @@ EXPLANATIONS: dict[str, dict[str, str]] = {
               "application logs show its stored credential being rejected. No escalation; coordinate the credential update with the "
               "application team.",
     },
+    "suspicious_account_creation": {
+        "az": "Bu, real təhlükədir (True Positive) və eskalasiya tələb edir. {actor} IT administratoru deyil, amma əvvəllər heç görünməmiş "
+              "{vpn_ip} ünvanından VPN ilə daxil olub və domain controller-də yeni {new_account} hesabını yaradıb (4720), ona parol verib (4724) "
+              "və aktivləşdirib (4722). Heç bir service-desk sorğusu yoxdur. Bir neçə dəqiqə sonra yeni hesab SRV-FILE01 və SRV-SQL01-ə daxil olub. "
+              "Bu, {actor} hesabının ələ keçirildiyini və hücumçunun özünə gizli giriş yolu (persistence) yaratdığını göstərir. Hər iki hesab "
+              "dayandırılmalı, VPN sessiyası kəsilməli və incident response-a ötürülməlidir.",
+        "en": "This was a True Positive that required escalation. {actor} is not an IT administrator, yet signed in over VPN from {vpn_ip}, an "
+              "address never seen for this user, and created {new_account} on the domain controller (4720), set its password (4724) and enabled "
+              "it (4722). No service-desk request exists. Minutes later the new account logged on to SRV-FILE01 and SRV-SQL01. This points to a "
+              "compromised {actor} account used to create a backdoor account (persistence). Both accounts should be disabled, the VPN session "
+              "revoked and the case handed to incident response.",
+    },
+    "multi_stage_intrusion": {
+        "az": "Bu, bir neçə alertdə görünən tək bir hücumdur (True Positive) və eskalasiya mütləqdir. {user} {host} üzərində imzasız {file} "
+              "faylını Downloads qovluğundan işə salıb. Fayl dərhal kəşfiyyat komandaları işlədib (whoami, net group \"Domain Admins\", nltest), "
+              "sonra host hər iki dəqiqədən bir {destination_ip}:8088 ünvanına qoşulub və nəhayət eyni ünvana təxminən {mb} MB yükləyib. "
+              "Üç alert (yükləmə, qeyri-standart port, böyük həcm) eyni host, eyni proses zənciri və eyni təyinat ilə bir-birinə bağlıdır. "
+              "Hash Threat Intelligence-də yoxdur: məlumatın olmaması faylın təmiz olduğu demək deyil. Host təcrid olunmalı, məlumat sızması "
+              "ehtimalı ilə incident response başlamalıdır.",
+        "en": "This was one intrusion seen through several alerts (True Positive), and escalation was required. {user} ran the unsigned {file} "
+              "from Downloads on {host}. It immediately ran discovery commands (whoami, net group \"Domain Admins\", nltest); the host then "
+              "checked in with {destination_ip}:8088 every two minutes and finally uploaded about {mb} MB to the same address. The three "
+              "alerts (download, non-standard port, large volume) share the host, the process chain and the destination. The hash is not in "
+              "threat intelligence: no match does not mean clean. Isolate the host and start incident response for possible data theft.",
+    },
 }
 
 

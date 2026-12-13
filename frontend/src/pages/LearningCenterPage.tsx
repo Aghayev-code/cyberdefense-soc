@@ -43,7 +43,7 @@ export function LearningCenterPage() {
       <div>
         <h2 className="text-xl font-semibold">Learning Center</h2>
         <p className="mt-1 max-w-3xl text-sm text-fg-muted">
-          Twelve topics in Azerbaijani (with English technical terms) tied to what you see in this SOC, and ten guided investigation
+          Twelve topics in Azerbaijani (with English technical terms) tied to what you see in this SOC, and twelve guided investigation
           scenarios. Knowledge checks and scenario answers are graded on the server; answers are only revealed after you submit.
         </p>
       </div>

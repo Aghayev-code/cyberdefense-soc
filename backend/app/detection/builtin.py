@@ -317,4 +317,31 @@ tags:
   - attack.execution
   - attack.t1204.002
 """),
+    NativeRule("CDS-DR-012", "medium", f"""
+title: User Account Created by a Non-Administrator
+id: 4c0b9e52-6f1d-4b8e-9a51-0d6f2b7c1a12
+status: stable
+description: A new domain user account was created (Event ID 4720) by an account that is not one of the IT administrators who normally manage accounts.
+author: {AUTHOR}
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4720
+  filter_admins:
+    extra.SubjectUserName:
+      - it.admin
+      - r.aliyev
+  timeframe: 1h
+  condition: selection and not filter_admins
+falsepositives:
+  - Help-desk staff with delegated rights creating accounts for an approved onboarding request
+  - Identity-management automation running under its own service account
+level: medium
+tags:
+  - attack.persistence
+  - attack.t1136
+  - attack.t1078
+"""),
 )

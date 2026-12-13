@@ -22,11 +22,11 @@ def _user(db, username="j.analyst") -> User:
 
 # ---------------------------------------------------------------- scenarios
 
-def test_catalog_has_ten_scenarios_without_answer_keys(analyst_client):
+def test_catalog_has_twelve_scenarios_without_answer_keys(analyst_client):
     r = analyst_client.get("/api/scenarios")
     assert r.status_code == 200
     items = r.json()["items"]
-    assert [s["key"] for s in items] == [f"SCN-{i:02d}" for i in range(1, 11)]
+    assert [s["key"] for s in items] == [f"SCN-{i:02d}" for i in range(1, 13)]
     assert {s["difficulty"] for s in items} <= {"beginner", "intermediate", "advanced"}
     detail = analyst_client.get("/api/scenarios/SCN-09").json()
     assert detail["review"] is None and detail["runs"] == []
@@ -222,9 +222,9 @@ def test_lab_new_rule_separates_malicious_and_approved_downloads():
     rule = DetectionRule(rule_id=native.rule_id)
     apply_spec(rule, parse_rule(native.yaml))
     out = lab.run_test(rule, "CDS-DR-011", "LAB-DS-03")
-    assert out["confusion"]["tp"] == 1 and out["confusion"]["fp"] == 1 and out["confusion"]["fn"] == 0
+    assert out["confusion"]["tp"] == 2 and out["confusion"]["fp"] == 1 and out["confusion"]["fn"] == 0
     patterns = {p for a in out["alerts"] for p in a["patterns"]}
-    assert patterns == {"suspicious_file_hash", "approved_software_install"}
+    assert patterns == {"suspicious_file_hash", "multi_stage_intrusion", "approved_software_install"}
 
 
 # ---------------------------------------------------------------- MITRE and performance helpers
@@ -232,7 +232,7 @@ def test_lab_new_rule_separates_malicious_and_approved_downloads():
 def test_mitre_page_links_rules_and_scenarios(analyst_client):
     techs = {t["id"]: t for t in analyst_client.get("/api/mitre/techniques").json()["techniques"]}
     t = techs["T1204.002"]
-    assert any(r["rule_id"] == "CDS-DR-011" for r in t["rules"]) and [s["key"] for s in t["scenarios"]] == ["SCN-04"]
+    assert any(r["rule_id"] == "CDS-DR-011" for r in t["rules"]) and [s["key"] for s in t["scenarios"]] == ["SCN-04", "SCN-12"]
     assert t["investigation"] and "T1053.005" in techs
 
 
@@ -252,4 +252,4 @@ def test_levels_and_streaks():
 def test_performance_starts_empty(analyst_client):
     p = analyst_client.get("/api/performance/me").json()
     assert p["xp"] == 0 and p["level"]["name"] == "Trainee" and p["investigations"]["accuracy"] is None
-    assert p["learning"]["topics_total"] == 12 and p["scenarios"]["total"] == 10
+    assert p["learning"]["topics_total"] == 12 and p["scenarios"]["total"] == 12

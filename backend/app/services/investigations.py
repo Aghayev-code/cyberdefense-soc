@@ -489,3 +489,12 @@ def delete_finding(db: Session, inv: Investigation, fid: str, user: User) -> Non
     for item in inv.evidence:
         if fid in (item.finding_ids or []) and not item.retracted_at:
             annotate(db, inv, item, user, finding_ids=[x for x in item.finding_ids if x != fid])
+
+
+def decision_family(db: Session, inv: Investigation):
+    """Decision points for this investigation: by its training scenario when it has its own set, otherwise by rule."""
+    from app.investigation import decisions as dec
+    from app.models import ScenarioRun
+
+    key = db.scalar(select(ScenarioRun.scenario_key).where(ScenarioRun.investigation_id == inv.id))
+    return dec.for_rule(inv.alert.rule_id, key)

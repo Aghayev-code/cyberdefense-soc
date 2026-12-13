@@ -30,7 +30,7 @@ def test_bootstrap_installs_rules_and_creates_accounts_only_from_secrets(db, set
     monkeypatch.setattr(settings, "bootstrap_analyst_password", "Blue-Team-Pass#2026")
     monkeypatch.setattr(settings, "bootstrap_lead_password", None)
     notes = bootstrap(db)
-    assert db.query(DetectionRule).count() == 11
+    assert db.query(DetectionRule).count() == 12
     analyst = db.query(User).filter_by(username="analyst").one()
     assert analyst.must_change_password and analyst.role == "junior_analyst" and analyst.mentor_id
     assert db.query(User).filter_by(username="lead").count() == 0
@@ -42,6 +42,6 @@ def test_bootstrap_installs_rules_and_creates_accounts_only_from_secrets(db, set
     db.commit()
     monkeypatch.setattr(settings, "bootstrap_lead_password", "lead-weak")
     notes = bootstrap(db)
-    assert db.query(DetectionRule).count() == 11
+    assert db.query(DetectionRule).count() == 12
     assert db.query(User).filter_by(username="analyst").one().must_change_password is False
     assert db.query(User).filter_by(username="lead").count() == 0 and any("password policy" in n for n in notes)

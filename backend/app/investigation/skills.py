@@ -155,7 +155,8 @@ def evaluate(db: Session, inv: Investigation, sim: SimulatedActivity | None, *, 
                                 "Zaman xətti bölməsi " + ("konkret vaxt və ya ID-yə istinad edir." if concrete else "konkret vaxt və ya ID göstərmir."))
 
     # ---- 5. decision making
-    family = dec.for_rule(inv.alert.rule_id)
+    from app.services.investigations import decision_family
+    family = decision_family(db, inv)
     ds = dec.score(family, inv.decisions or {})
     cats["decision_making"] = _cat(ds["percent"], f"{ds['points']}/{ds['max']} points over {ds['total']} decision point(s): {ds['best']} best choice(s), "
                                    f"{ds['poor']} poor, {ds['total'] - ds['answered']} not answered, {ds['hints']} hint(s).",

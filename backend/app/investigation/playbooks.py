@@ -196,6 +196,31 @@ PLAYBOOKS: tuple[Playbook, ...] = (
         mitre=("T1204.002", "T1053.005"),
         az_summary="Yüklənmiş faylın SHA256 hash-ını Threat Intelligence ilə yoxla, təsdiqlənmiş sorğu (service-desk request) olub-olmadığını, faylın yaratdığı child process-ləri (məs. scheduled task) və şəbəkə bağlantılarını araşdır.",
     ),
+    Playbook(
+        key="PB-08-account-creation", name="Suspicious Account Creation",
+        triggers=("CDS-DR-012",),
+        trigger_text="A domain user account was created by an account that does not normally manage accounts.",
+        objective="Decide whether the new account was created through an approved process or as a backdoor, and what it has been used for.",
+        checks=(
+            Check("pb8-creator", "Identify the creator (SubjectUserName) and the new account (TargetUserName) in the 4720 event."),
+            Check("pb8-role", "Check the creator's role in the identity directory: are they allowed to manage accounts?"),
+            Check("pb8-signin", "Find how the creator signed in before the change (source address, VPN, workstation) and whether that is usual."),
+            Check("pb8-request", "Look for an approved onboarding or service-desk request for the new account."),
+            Check("pb8-usage", "Trace logons and group changes of the new account after it was created."),
+        ),
+        logs=("Windows Security 4720, 4722, 4724, 4738 (account management)", "Windows Security 4624 (logons)", "VPN gateway logs"),
+        evidence=("Account creation event with creator and new account", "Creator's sign-in event and its source",
+                  "Identity record of the creator", "Logons of the new account"),
+        escalation_criteria=("Creator is not authorised to manage accounts", "Creator signed in from an unusual source",
+                             "The new account was used soon after creation or added to privileged groups", "No approved request exists"),
+        outcomes={"true_positive": "Backdoor account created with stolen or misused credentials; escalate, disable both accounts.",
+                  "benign_positive": "Delegated help-desk staff created the account for an approved onboarding request.",
+                  "false_positive": "The event was mis-attributed (for example an automation account missing from the rule's filter)."},
+        documentation=("Creator and new account names", "Creation time and host", "Sign-in source of the creator",
+                       "Request reference or its absence", "Activity of the new account"),
+        mitre=("T1136", "T1078"),
+        az_summary="Hesabı kim yaradıb, onun buna səlahiyyəti varmı, haradan daxil olub, təsdiqlənmiş sorğu varmı və yeni hesab sonra nə edib: bu beş sualı sübutla cavablandır.",
+    ),
 )
 
 BY_KEY = {p.key: p for p in PLAYBOOKS}

@@ -477,6 +477,104 @@ GENERIC = (
                      "Yoxlanmış faktlar qərarın əsasıdır."),
 )
 
+ACCOUNT = (
+    Decision(
+        "acct-1", "first_step", "A new account was created by someone who does not normally manage accounts. What do you check first?",
+        (
+            _o("a", "Who created it, how that person signed in just before (source address, VPN, workstation) and whether that is normal for them.", "best",
+               "Hesab yaratmaq özü adi işdir; vacib olan kim tərəfindən və hansı yolla edildiyidir. Yaradanın tanış olmayan yerdən daxil olması "
+               "hesabının başqası tərəfindən istifadə olunduğunu göstərə bilər.",
+               "Ən vacib suala (yaradan həqiqətən o şəxsdirmi?) erkən cavab axtarırsınız."),
+            _o("b", "Disable the new account straight away.", "poor",
+               "Bu cavab tədbiridir və Junior analitikin qərarı deyil. Hesab icazəli onboarding üçün yaradılmış ola bilər; həm də yaradanın hesabı "
+               "problemlidirsə, yeni hesabı bağlamaq kifayət etmir.",
+               "Yeni işçi işsiz qala bilər, ya da əsl problem (yaradanın hesabı) diqqətdən kənarda qalır."),
+            _o("c", "Check whether the new account's name looks like a normal naming convention.", "acceptable",
+               "Ad bir az kontekst verir (məsələn, \"svc-\" xidmət hesabına bənzəyir), amma adı istənilən kimi seçmək olar. Tək başına sübut deyil.",
+               "Bir əlamət görürsünüz, amma əsas sual açıq qalır."),
+            _o("d", "Look for an approved service-desk or onboarding request for the account.", "acceptable",
+               "Çox faydalıdır: təsdiqlənmiş sorğu varsa, bu icazəli iş ola bilər. Amma sorğu olsa belə, yaradanın necə daxil olduğu da yoxlanmalıdır.",
+               "İcazə məsələsini aydınlaşdırırsınız; yaradanın kimliyi hələ təsdiqlənməyib."),
+        ),
+        "4720 hadisəsi (SubjectUserName = yaradan, TargetUserName = yeni hesab), yaradanın ondan əvvəlki giriş hadisəsi və VPN qeydi.",
+        "Yaradanın buna səlahiyyəti varmı (Identity)? Yeni hesab sonra nə edib?",
+        "Yaradanın rolunu Identity kontekstində yoxlayın, sonra yeni hesabın girişlərini axtarın.",
+        "Hesab yaratmaq adi haldır. Sual budur: bunu kim etdi və bu, həqiqətən o idimi?",
+    ),
+    Decision(
+        "acct-2", "scope", "How do you find out what the new account was meant for?",
+        (
+            _o("a", "Search for logons and group changes by the new account after it was created.", "best",
+               "Yeni hesabın dərhal serverlərə daxil olması və ya qruplara əlavə edilməsi onun nə üçün yaradıldığını göstərir. Yeni işçinin hesabı "
+               "adətən ilk gün belə istifadə olunmur.",
+               "Hesabın məqsədini davranışından görürsünüz və sübut toplayırsınız."),
+            _o("b", "Assume it is an onboarding because accounts are created every week.", "poor",
+               "Tez-tez olması bu konkret hadisənin icazəli olduğunu göstərmir. Yoxlamadan qəbul etmək persistence-i gözdən qaçırır.",
+               "Gizli giriş yolu açıq qalır və hücumçu ondan istifadə etməyə davam edir."),
+            _o("c", "Check the creator's other recent account-management actions (password resets, enables, group changes).", "acceptable",
+               "Faydalıdır: yaradanın başqa nə etdiyini göstərir (məs. parol verdi və aktivləşdirdi). Amma yeni hesabın istifadəsi daha birbaşa cavabdır.",
+               "Ardıcıllığın bir hissəsini görürsünüz."),
+            _o("d", "Ask the creator by email whether they made the account.", "acceptable",
+               "Faydalı ola bilər, amma yaradanın hesabı ələ keçirilibsə, e-poçta cavab verən o olmaya da bilər. Loglarla təsdiqləyin.",
+               "Məlumat gec gəlir və təsdiq tələb edir."),
+        ),
+        "Yeni hesabın 4624 giriş hadisələri, qrup dəyişiklikləri (4728/4732) və yaradanın 4722/4724 hadisələri.",
+        "Başqa hesablar da yaradılıbmı? Yaradanın sessiyası hələ aktivdirmi?",
+        "Tapıntıları yazın: kim yaratdı, haradan, icazə varmı, hesab sonra nə etdi.",
+        "Yeni hesabın ilk saatda etdikləri onun niyə yaradıldığını deyir.",
+    ),
+    _before_deciding("acct", "Record the creator, their sign-in source, whether a request exists and what the new account did, each with evidence.",
+                     "Yaradanın kimliyi, səlahiyyəti və yeni hesabın istifadəsi birlikdə qiymətləndirilməlidir."),
+)
+
+MULTI = (
+    Decision(
+        "multi-1", "first_step", "The same workstation has raised several alerts within an hour. How do you start?",
+        (
+            _o("a", "Put all alerts for the host on one timeline and compare their user, process, destination and times.", "best",
+               "Bir hostda qısa vaxtda bir neçə alert ola bilər ki, bir hadisənin müxtəlif mərhələləri olsun. Ortaq varlıqlar (eyni proses, eyni "
+               "təyinat) onları birləşdirir; ortaq olmayanlar isə ayırır.",
+               "Mənzərəni bütöv görürsünüz və heç bir mərhələni ayrıca bağlamırsınız."),
+            _o("b", "Work each alert separately and close them one by one.", "poor",
+               "Ayrı-ayrılıqda hər alert zəif görünə bilər; birlikdə isə aydın hekayə danışa bilərlər. Ayrı baxmaq əlaqəni itirir.",
+               "Bir hücum üç kiçik hadisə kimi bağlanır və heç biri eskalasiya olunmur."),
+            _o("c", "Start with the alert with the highest severity only.", "acceptable",
+               "Prioritet vermək doğrudur, amma digər alertləri kənara qoymaq olmaz: ən vacib əlaqə onlarda ola bilər.",
+               "Ən ciddi alerti anlayırsınız, amma əlaqəni hələ qurmamısınız."),
+            _o("d", "Assume they are one incident because they are on the same host.", "poor",
+               "Eyni host təsadüf də ola bilər. Əlaqəni ortaq faktlarla göstərmək lazımdır, fərz etmək yox.",
+               "Əlaqəsiz hadisələr bir-birinə qarışır və nəticə zəif əsaslanır."),
+        ),
+        "Hostun bütün alertləri, onların hadisələri və ortaq varlıqlar (istifadəçi, proses, təyinat IP, vaxt).",
+        "Hansı hadisə birinci olub? Hansı proses şəbəkə fəaliyyətinə səbəb olub?",
+        "Korrelyasiya panelində əlaqəli hadisələri tapın və hər birini \"Meaningful\" və ya \"Not meaningful\" kimi qiymətləndirin.",
+        "Bir neçə alert = bir neçə hadisə? Ortaq olan nədir?",
+    ),
+    Decision(
+        "multi-2", "scope", "How do you decide whether the network alerts belong to the same activity as the program?",
+        (
+            _o("a", "Check whether the connections start right after the program runs, from the same host, to the same destination throughout.", "best",
+               "Zaman ardıcıllığı (proses → dərhal bağlantılar) və eyni təyinat güclü əlaqə əlamətidir. Bu, ehtimalı sübuta çevirir.",
+               "Alertləri faktlarla bir-birinə bağlayırsınız."),
+            _o("b", "Look up the program's hash; if threat intelligence has no match, treat the program as clean.", "poor",
+               "Uyğunluğun olmaması \"təmiz\" demək deyil: yeni fayllar heç bir bazada olmaya bilər. Davranışa baxmaq lazımdır.",
+               "Yeni zərərli proqram diqqətdən kənarda qalır."),
+            _o("c", "Check whether the program started child processes such as cmd.exe.", "acceptable",
+               "Çox faydalıdır: alt proseslər proqramın nə etdiyini göstərir. Amma şəbəkə alertləri ilə əlaqə hələ qurulmalıdır.",
+               "Prosesin davranışını görürsünüz; şəbəkə ilə əlaqə hələ açıqdır."),
+            _o("d", "Compare the upload volume with the host's normal daily traffic.", "acceptable",
+               "Həcmin qeyri-adi olduğunu göstərir, amma onun proqramla əlaqəsini sübut etmir.",
+               "Bir alerti dərinləşdirirsiniz, əlaqə isə hələ sübut olunmayıb."),
+        ),
+        "Proses yaradılması (proqram və alt prosesləri), eyni təyinata gedən bağlantılar və onların vaxtları.",
+        "Hansı məlumat göndərilib? Başqa hostlar da eyni ünvana qoşulubmu?",
+        "Bütün mərhələləri bir zaman xəttində yazın və nəticənin \"Timeline findings\" bölməsində vaxtlarla göstərin.",
+        "Əlaqə \"eyni host\" ilə yox, \"eyni proses zənciri və eyni təyinat\" ilə sübut olunur.",
+    ),
+    _before_deciding("multi", "Write one timeline that links every alert with shared evidence, and state whether they form one incident.",
+                     "Hər alertin hansı ortaq faktla bir-birinə bağlandığı qərarın əsasıdır."),
+)
+
 FAMILY_BY_RULE = {
     "CDS-DR-001": AUTH, "CDS-DR-002": AUTH, "CDS-DR-010": AUTH,
     "CDS-DR-003": POWERSHELL,
@@ -486,16 +584,19 @@ FAMILY_BY_RULE = {
     "CDS-DR-007": WEB,
     "CDS-DR-008": DATA,
     "CDS-DR-011": FILE,
+    "CDS-DR-012": ACCOUNT,
 }
-ALL: tuple[tuple[Decision, ...], ...] = (AUTH, POWERSHELL, PRIVILEGED, OUTBOUND, DATA, LOCKOUTS, WEB, FILE, GENERIC)
+# Scenarios whose lesson is not the rule's usual question get their own decision points.
+FAMILY_BY_SCENARIO = {"SCN-12": MULTI}
+ALL: tuple[tuple[Decision, ...], ...] = (AUTH, POWERSHELL, PRIVILEGED, OUTBOUND, DATA, LOCKOUTS, WEB, FILE, ACCOUNT, MULTI, GENERIC)
 
 
-def for_rule(rule_id: str | None) -> tuple[Decision, ...]:
-    return FAMILY_BY_RULE.get(rule_id or "", GENERIC)
+def for_rule(rule_id: str | None, scenario_key: str | None = None) -> tuple[Decision, ...]:
+    return FAMILY_BY_SCENARIO.get(scenario_key or "") or FAMILY_BY_RULE.get(rule_id or "", GENERIC)
 
 
-def find(rule_id: str | None, decision_id: str) -> Decision | None:
-    return next((d for d in for_rule(rule_id) if d.id == decision_id), None)
+def find(family: tuple[Decision, ...], decision_id: str) -> Decision | None:
+    return next((d for d in family if d.id == decision_id), None)
 
 
 def feedback(d: Decision, o: Option) -> dict:
