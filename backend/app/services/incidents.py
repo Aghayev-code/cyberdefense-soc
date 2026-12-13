@@ -94,8 +94,10 @@ def _transfer_workspace(db: Session, inc: Incident, inv: Investigation, user: Us
         event_ids |= set(db.scalars(select(Event.id).where(Event.public_id.in_(meaningful))))
     linked = []
     if event_ids:
-        for a in db.scalars(select(Alert).join(alert_events, alert_events.c.alert_id == Alert.id)
-                            .where(alert_events.c.event_id.in_(event_ids), Alert.id != inv.alert_id).distinct()):
+        # DISTINCT on ids only: PostgreSQL has no equality operator for the alert's JSON columns.
+        ids = select(alert_events.c.alert_id).where(alert_events.c.event_id.in_(event_ids),
+                                                    alert_events.c.alert_id != inv.alert_id).distinct()
+        for a in db.scalars(select(Alert).where(Alert.id.in_(ids)).order_by(Alert.id)):
             if a not in inc.alerts:
                 inc.alerts.append(a)
                 linked.append(a.public_id)
