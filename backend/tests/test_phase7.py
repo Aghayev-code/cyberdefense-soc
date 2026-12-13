@@ -135,7 +135,7 @@ def test_learning_topics_hide_answers_and_grade_on_server(analyst_client, db):
     assert analyst_client.post("/api/learning/topics/windows-logs/check", json={"answers": {"q1": 9, "q2": 0, "q3": 0}}).status_code == 422
     good = {q.id: q.correct for q in topic.questions}
     r = analyst_client.post("/api/learning/topics/windows-logs/check", json={"answers": good}).json()
-    assert r["passed"] is True and r["correct"] == 3 and r["xp_awarded"] == 20
+    assert r["passed"] is True and r["correct"] == 5 and r["xp_awarded"] == 20
     # passing again earns nothing more
     assert analyst_client.post("/api/learning/topics/windows-logs/check", json={"answers": good}).json()["xp_awarded"] == 0
     p = analyst_client.get("/api/performance/me").json()
@@ -145,12 +145,46 @@ def test_learning_topics_hide_answers_and_grade_on_server(analyst_client, db):
     assert detail["passed"] and detail["attempts"] == 3 and detail["nav"]["next"] == "linux-logs"
 
 
-def test_every_topic_has_three_valid_questions():
+def test_every_topic_has_five_valid_questions():
     assert len(learning.TOPICS) == 12
     for t in learning.TOPICS:
-        assert len(t.questions) == 3
+        assert [q.id for q in t.questions] == ["q1", "q2", "q3", "q4", "q5"]
         for q in t.questions:
-            assert 0 <= q.correct < len(q.options)
+            assert 0 <= q.correct < len(q.options) and q.explanation
+
+
+def test_pass_mark_is_three_of_five():
+    t = learning.BY_KEY["siem"]
+    answers = {q.id: q.correct for q in t.questions}
+    answers["q4"] = (t.questions[3].correct + 1) % len(t.questions[3].options)
+    answers["q5"] = (t.questions[4].correct + 1) % len(t.questions[4].options)
+    assert learning.grade(t, answers)["passed"] is True
+    answers["q3"] = (t.questions[2].correct + 1) % len(t.questions[2].options)
+    assert learning.grade(t, answers)["passed"] is False
+
+
+def test_every_section_has_a_plain_explanation_and_everyday_example(analyst_client):
+    for t in learning.TOPICS:
+        d = analyst_client.get(f"/api/learning/topics/{t.key}").json()
+        assert len(d["sections"]) == len(t.sections)
+        for s in d["sections"]:
+            assert len(s["simple"]) > 80 and len(s["example"]) > 60
+        assert [w["id"] for w in d["written"]] == ["w1", "w2"]
+        blob = json.dumps(d["written"])
+        assert "model_answer" not in blob and "key_points" not in blob
+
+
+def test_written_question_reveals_model_answer_only_after_an_answer(analyst_client):
+    url = "/api/learning/topics/siem/written/w1"
+    assert analyst_client.post(url, json={}).status_code == 422
+    assert analyst_client.post(url, json={"answer": "bilmirəm"}).status_code == 422
+    assert analyst_client.post(url, json={"answer": "x" * 20}).status_code == 422
+    r = analyst_client.post(url, json={"answer": "Fərqli adları bir ümumi ada çevirmək"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["id"] == "w1" and "source_ip" in body["model_answer"] and len(body["key_points"]) >= 2
+    assert analyst_client.post("/api/learning/topics/siem/written/w9", json={"answer": "bir iki üç dörd beş"}).status_code == 404
+    assert analyst_client.post("/api/learning/topics/nope/written/w1", json={"answer": "bir iki üç dörd beş"}).status_code == 404
 
 
 # ---------------------------------------------------------------- Testing Lab

@@ -1,7 +1,8 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, XCircle } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Home, MessageCircle, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { WrittenQuestion } from '../components/learning/WrittenQuestion'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Callout } from '../components/ui/Callout'
@@ -69,6 +70,16 @@ export function TopicPage() {
           <section key={s.heading}>
             <h3 className="text-sm font-semibold">{s.heading}</h3>
             <p className="mt-1 text-sm leading-relaxed text-fg-muted">{s.body}</p>
+            <div className="mt-2 grid gap-2 md:grid-cols-2">
+              <div className="rounded-md border border-sky-900/60 bg-sky-950/20 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sky-300"><MessageCircle className="size-3.5" aria-hidden /> Sadə dillə</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">{s.simple}</p>
+              </div>
+              <div className="rounded-md border border-amber-900/60 bg-amber-950/20 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-300"><Home className="size-3.5" aria-hidden /> Gündəlik həyatdan nümunə</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-fg-muted">{s.example}</p>
+              </div>
+            </div>
           </section>
         ))}
       </article>
@@ -93,7 +104,7 @@ export function TopicPage() {
       <section className="rounded-lg border border-line bg-surface p-5" aria-labelledby="check-title">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 id="check-title" className="text-sm font-semibold">Knowledge check</h3>
-          <p className="text-xs text-fg-subtle">Pass with 2 of 3 correct. XP is awarded once, the first time you pass.</p>
+          <p className="text-xs text-fg-subtle">Pass with {topic.pass_mark} of {topic.questions.length} correct. XP is awarded once, the first time you pass.</p>
         </div>
         <ol className="mt-3 space-y-4" lang="az">
           {topic.questions.map((q, qi) => {
@@ -145,6 +156,18 @@ export function TopicPage() {
           </p>
         )}
       </section>
+
+      {topic.written.length > 0 && (
+        <section lang="az" className="rounded-lg border border-line bg-surface p-5" aria-labelledby="written-title">
+          <h3 id="written-title" className="text-sm font-semibold">Yazılı suallar</h3>
+          <p className="mt-0.5 text-xs text-fg-subtle">
+            Cavabı öz sözlərinizlə yazın, sonra nümunə cavabla müqayisə edin. Bu suallar bal vermir: məqsəd mövzunu nə qədər başa düşdüyünüzü özünüz görməkdir.
+          </p>
+          <ol className="mt-3 space-y-5">
+            {topic.written.map((w, i) => <WrittenQuestion key={`${topic.key}-${w.id}`} topicKey={topic.key} n={i + 1} id={w.id} text={w.text} />)}
+          </ol>
+        </section>
+      )}
 
       <nav className="flex justify-between text-sm" aria-label="Topic navigation">
         {topic.nav.previous ? <Link to={`/learning/topics/${topic.nav.previous}`} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg"><ArrowLeft className="size-4" aria-hidden /> Previous topic</Link> : <span />}

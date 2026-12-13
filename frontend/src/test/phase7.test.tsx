@@ -17,16 +17,43 @@ function routes(extra: (url: string, init?: RequestInit) => { status: number; bo
 
 const TOPIC: TopicDetail = {
   key: 'windows-logs', title: 'Windows Event Logs', title_az: 'Windows Event Log-ları', summary: 'Event ID-lər',
-  sections: [{ heading: 'Autentifikasiya eventləri', body: '4624 – uğurlu giriş' }], terms: [{ term: 'Event ID', definition: 'rəqəm' }],
+  sections: [{ heading: 'Autentifikasiya eventləri', body: '4624 – uğurlu giriş', simple: 'Binanın qapısı hər girişi yazır.', example: 'Elektron kart qapısı.' }], terms: [{ term: 'Event ID', definition: 'rəqəm' }],
   examples: [{ label: 'CDS-DR-001', description: 'qayda', path: '/detection-rules/CDS-DR-001' }],
   questions: [
     { id: 'q1', text: 'Uğursuz giriş hansı Event ID-dir?', options: ['4624', '4625'] },
     { id: 'q2', text: 'LogonType 10?', options: ['RDP', 'Xidmət'] },
   ],
+  written: [{ id: 'w1', text: 'LogonType 10 nədir?' }], pass_mark: 2,
   attempts: 0, passed: false, best: null, nav: { previous: 'linux-logs', next: null }, history: [],
 }
 
 describe('Learning Center', () => {
+  it('shows plain explanations and reveals a written model answer only after the analyst writes one', async () => {
+    let sent: unknown = null
+    routes((url, init) => {
+      if (url.endsWith('/learning/topics/windows-logs/written/w1') && init?.method === 'POST') {
+        sent = JSON.parse(String(init.body))
+        return { status: 200, body: { id: 'w1', model_answer: 'Uzaqdan iş masası (RDP) ilə giriş.', key_points: ['RDP', 'Uzaqdan giriş'] } }
+      }
+      if (url.endsWith('/learning/topics/windows-logs')) return { status: 200, body: TOPIC }
+      return null
+    })
+    renderApp('/learning/topics/windows-logs')
+    const user = userEvent.setup()
+    expect(await screen.findByText('Binanın qapısı hər girişi yazır.')).toBeInTheDocument()
+    expect(screen.getByText('Elektron kart qapısı.')).toBeInTheDocument()
+    expect(screen.getByText(/Pass with 2 of 2 correct/)).toBeInTheDocument()
+    expect(screen.queryByText(/Uzaqdan iş masası/)).not.toBeInTheDocument()
+    const compare = screen.getByRole('button', { name: 'Nümunə cavabla müqayisə et' })
+    expect(compare).toBeDisabled()
+    await user.type(screen.getByLabelText(/LogonType 10 nədir/), 'Uzaqdan masaüstü ilə giriş edilir')
+    await user.click(compare)
+    expect(await screen.findByText('Uzaqdan iş masası (RDP) ilə giriş.')).toBeInTheDocument()
+    expect(sent).toEqual({ answer: 'Uzaqdan masaüstü ilə giriş edilir' })
+    await user.click(screen.getByRole('checkbox', { name: 'RDP' }))
+    expect(screen.getByText(/1 \/ 2 əsas fikir/)).toBeInTheDocument()
+  })
+
   it('grades a knowledge check on the server and shows explanations only after submitting', async () => {
     let posted: unknown = null
     routes((url, init) => {

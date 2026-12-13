@@ -1,6 +1,8 @@
 """Phase 7: training scenarios, Learning Center, Detection Rule Testing Lab and My Performance."""
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 from sqlalchemy import select
@@ -94,6 +96,7 @@ def get_topic(key: str, user: User = Depends(require_permission(Permission.TRAIN
     nav = {"previous": learning.TOPICS[i - 1].key if i > 0 else None,
            "next": learning.TOPICS[i + 1].key if i + 1 < len(learning.TOPICS) else None}
     return {**learning.public(t), **_topic_status(attempts, t.key), "nav": nav,
+            "pass_mark": math.ceil(learning.PASS_RATIO * len(t.questions) - 1e-9),
             "history": [{"correct": a.correct, "total": a.total, "passed": a.passed, "created_at": a.created_at} for a in attempts[:5]]}
 
 
@@ -123,6 +126,22 @@ def submit_check(key: str, body: CheckBody, request: Request, user: User = Depen
     perf_svc.sync_ledger(db, user)
     db.commit()
     return {**result, "xp_awarded": learning.XP_PER_TOPIC if first_pass else 0}
+
+
+class WrittenBody(StrictModel):
+    answer: str = Field(min_length=15, max_length=4000)
+
+
+@router.post("/learning/topics/{key}/written/{qid}")
+def written_answer(key: str, qid: str, body: WrittenBody, user: User = Depends(require_permission(Permission.TRAINING_ACCESS))):
+    """Reveal the model answer for a written question, only once the analyst has written their own."""
+    t = _topic(key)
+    w = learning.written_question(t, qid)
+    if w is None:
+        raise api_error(404, "not_found", "Question not found.")
+    if len(body.answer.split()) < 3:
+        raise api_error(422, "answer_too_short", "Write your answer in a few words before comparing it with the model answer.")
+    return {"id": w.id, "model_answer": w.model_answer, "key_points": list(w.key_points)}
 
 
 # ---------------------------------------------------------------- Detection Rule Testing Lab

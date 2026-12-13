@@ -906,12 +906,20 @@ export interface TopicDetail extends TopicStatus {
   title: string
   title_az: string
   summary: string
-  sections: { heading: string; body: string }[]
+  sections: { heading: string; body: string; simple: string; example: string }[]
   terms: { term: string; definition: string }[]
   examples: { label: string; description: string; path: string }[]
   questions: { id: string; text: string; options: string[] }[]
+  written: { id: string; text: string }[]
+  pass_mark: number
   nav: { previous: string | null; next: string | null }
   history: { correct: number; total: number; passed: boolean; created_at: string }[]
+}
+
+export interface WrittenReveal {
+  id: string
+  model_answer: string
+  key_points: string[]
 }
 
 export interface CheckResult {

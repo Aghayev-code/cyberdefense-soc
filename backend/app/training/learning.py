@@ -6,9 +6,11 @@ are returned only after the analyst submits the check.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-PASS_RATIO = 2 / 3
+from app.training import learning_plain
+
+PASS_RATIO = 3 / 5
 XP_PER_TOPIC = 20
 
 
@@ -388,6 +390,14 @@ TOPICS: tuple[Topic, ...] = (
     ),
 )
 
+
+
+def _with_beginner_layer(t: Topic) -> Topic:
+    extra = tuple(Question(*q) for q in learning_plain.EXTRA_QUESTIONS[t.key])
+    return replace(t, questions=t.questions + extra)
+
+
+TOPICS = tuple(_with_beginner_layer(t) for t in TOPICS)
 BY_KEY = {t.key: t for t in TOPICS}
 
 
@@ -395,11 +405,17 @@ def public(t: Topic) -> dict:
     """Topic content without correct answers or answer explanations."""
     return {
         "key": t.key, "title": t.title, "title_az": t.title_az, "summary": t.summary,
-        "sections": [{"heading": h, "body": b} for h, b in t.sections],
+        "sections": [{"heading": h, "body": b, "simple": p.simple, "example": p.example}
+                     for (h, b), p in zip(t.sections, learning_plain.PLAIN[t.key], strict=True)],
         "terms": [{"term": a, "definition": b} for a, b in t.terms],
         "examples": [{"label": a, "description": b, "path": c} for a, b, c in t.examples],
         "questions": [{"id": q.id, "text": q.text, "options": list(q.options)} for q in t.questions],
+        "written": [{"id": w.id, "text": w.text} for w in learning_plain.WRITTEN[t.key]],
     }
+
+
+def written_question(t: Topic, qid: str) -> learning_plain.Written | None:
+    return next((w for w in learning_plain.WRITTEN[t.key] if w.id == qid), None)
 
 
 def grade(t: Topic, answers: dict[str, int]) -> dict:

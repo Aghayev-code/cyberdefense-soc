@@ -243,10 +243,11 @@ const ENTRIES: Entry[] = [
   {
     match: detail('/learning/topics/'),
     title: 'Öyrənmə mövzusu',
-    what: 'Bir mövzunun Azərbaycan dilində izahı və sonunda qısa yoxlama testi.',
+    what: 'Bir mövzunun Azərbaycan dilində izahı. Hər bölmənin altında "Sadə dillə" izah və gündəlik həyatdan nümunə var. Sonda variantlı test və yazılı suallar gəlir.',
     steps: [
-      'Mətni diqqətlə oxuyun.',
-      'Sonda sualları cavablandırın: 3 sualdan 2-si düzgün olsa, keçmiş sayılırsınız.',
+      'Hər bölmədə əvvəlcə əsas mətni, sonra "Sadə dillə" və "Gündəlik həyatdan nümunə" qutularını oxuyun.',
+      'Variantlı testdə 5 sualdan 3-ü düzgün olsa, keçmiş sayılırsınız.',
+      'Yazılı suallarda cavabı öz sözlərinizlə yazın, sonra nümunə cavabla müqayisə edib hansı fikirləri tapdığınızı işarələyin.',
       'İlk dəfə keçəndə XP qazanırsınız. Sonra testi istədiyiniz qədər təkrarlaya bilərsiniz.',
     ],
     terms: [T.xp],

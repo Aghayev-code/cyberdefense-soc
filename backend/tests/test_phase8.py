@@ -68,6 +68,7 @@ def test_scenario_runs_are_private_and_rate_limited(analyst_client, db):
 @pytest.mark.parametrize("method,url,body", [
     ("get", "/api/scenarios", None), ("post", "/api/scenarios/SCN-01/start", None), ("get", "/api/learning/topics", None),
     ("post", "/api/learning/topics/siem/check", {"answers": {}}), ("get", "/api/detection/lab/datasets", None),
+    ("post", "/api/learning/topics/siem/written/w1", {"answer": "bir iki üç dörd"}),
     ("post", "/api/detection/lab/run", {"rule_id": "CDS-DR-001", "dataset": "LAB-DS-01"}), ("get", "/api/performance/me", None),
 ])
 def test_phase7_endpoints_require_a_session_and_the_csrf_header(client, method, url, body):
@@ -80,7 +81,7 @@ def test_phase7_endpoints_require_a_session_and_the_csrf_header(client, method, 
 
 def test_learning_check_rejects_unknown_questions_and_topics(analyst_client):
     assert analyst_client.post("/api/learning/topics/nope/check", json={"answers": {"q1": 0}}).status_code == 404
-    r = analyst_client.post("/api/learning/topics/siem/check", json={"answers": {"q1": 0, "q2": 0, "q3": 0, "q4": 1}})
+    r = analyst_client.post("/api/learning/topics/siem/check", json={"answers": {"q1": 0, "q2": 0, "q3": 0, "q4": 1, "q5": 0, "q9": 1}})
     assert r.status_code == 422
     assert analyst_client.post("/api/learning/topics/siem/check", json={"answers": {"q1": 0}, "extra": 1}).status_code == 422
 
