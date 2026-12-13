@@ -48,14 +48,17 @@ The SOC data lifecycle the platform implements:
 
 ## Security design
 
+The full Phase 8 security review covers all 18 requirements, the findings and fixes, the remaining limitations and a production checklist: see [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+
 - **Passwords**: Argon2id (`argon2-cffi`). Policy: at least 12 characters, with upper and lower case, a digit and a symbol, and it must not contain the username. Enforced server-side.
 - **Sessions**: server-side. The browser holds a random 256-bit token in an `HttpOnly`, `SameSite=Strict`, `Path=/api` cookie (`Secure` is required in production). Only the SHA-256 of the token is stored. A session expires after 8 h (one shift) or after 60 min of inactivity. Sessions are revoked on logout. Changing the password revokes all other sessions.
 - **CSRF**: state-changing requests must send the `X-SOC-Client: web` header. Combined with SameSite=Strict and a restrictive CORS policy, a cross-site page cannot forge requests.
-- **Brute force**: the account locks for 15 min after 5 failures (configurable). Every failure returns the same generic message, and a password hash is computed even for unknown users to prevent timing attacks.
+- **Brute force and rate limits**: the account locks for 15 min after 5 failures (configurable). Separately, one client IP gets at most 10 failed sign-ins per 5 min (then 429 with `Retry-After`), which stops password spraying across many usernames. Wrong current passwords on the change-password form are limited to 5 per 15 min. Every failure returns the same generic message, and a password hash is computed even for unknown users to prevent timing attacks.
 - **Temporary passwords**: accounts are provisioned with `must_change_password`. Until the password is changed, the API refuses every endpoint except `me`, change-password and logout.
 - **Authorization**: roles are `junior_analyst`, `senior_analyst`, `soc_manager` and `admin`, each mapped to fine-grained permissions. Work endpoints in later phases use `require_permission(...)`, which also requires completed onboarding. Denials are audited.
 - **Audit trail**: logins, failures, lockouts, password changes, session revocations, profile changes and onboarding progress are written to `audit_logs`.
-- **Input validation**: strict Pydantic schemas. Users cannot change their role, email or title through the profile API.
+- **Input validation**: strict Pydantic schemas. Users cannot change their role, email or title through the profile API. Request bodies are size-limited while they stream in: 1 MiB for JSON, and the upload limit for log files. Uploaded JSON is depth-limited. Validation errors never echo the submitted value. Rule regexes are checked for catastrophic backtracking (ReDoS).
+- **Headers**: `Content-Security-Policy` (API: `default-src 'none'`; production frontend build: same-origin only, no inline scripts), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cache-Control: no-store` on the API, and HSTS whenever cookies are HTTPS-only.
 - **Answer keys stay on the server**: the expected verdict, escalation decision, key facts, scenario timeline and mentor feedback are stored in backend tables or modules that ordinary API responses never serialize. They are returned only after the investigation is submitted, and the grading itself runs on the server. A test checks every relevant GET endpoint for leaks while a scenario is open (`tests/test_phase8.py`).
 - **Data isolation**: juniors only see their own investigations; scenario runs, knowledge-check attempts and XP are per user. Starting scenarios is limited to 6 per hour per analyst, because each start writes synthetic events.
 - **Defensive content only**: scenario "attacks" are text records with documentation-range IPs (RFC 5737) and harmless marker strings. Nothing is executed, scanned or fetched; the Testing Lab parses and compares records in memory.
@@ -358,7 +361,7 @@ cd frontend && npm run typecheck && npm test && npm run lint && npm run build
 ```
 
 Results at the end of Phase 8:
-- backend: 186 pytest tests pass;
+- backend: 216 pytest tests pass, including the 30-test security suite (`tests/test_security.py`);
 - frontend: 44 Vitest tests pass (one test is skipped on purpose: it only applies while some modules are still scheduled);
 - type check, lint (no errors) and production build all pass.
 

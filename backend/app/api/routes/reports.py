@@ -6,12 +6,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import api_error, require_permission
 from app.api.routes.alerts import _user_ref
-from app.core.permissions import Permission
+from app.core.permissions import Permission, has_permission
 from app.db.session import get_db
 from app.models import Case, Incident, Report, User
 from app.schemas.common import StrictModel
@@ -21,9 +21,15 @@ from app.services import reports as svc
 router = APIRouter(tags=["reports"])
 
 
-def _get(db: Session, public_id: str) -> Report:
+def _sees_drafts(user: User) -> bool:
+    return has_permission(user.role, Permission.INVESTIGATIONS_REVIEW)
+
+
+def _get(db: Session, public_id: str, user: User | None = None) -> Report:
     r = db.scalar(select(Report).where(Report.public_id == public_id).execution_options(populate_existing=True))
-    if r is None:
+    # A draft is the author's working copy: other juniors cannot read it (it is reported as missing,
+    # so its existence is not confirmed either). Final reports are shared with the SOC team.
+    if r is None or (user is not None and r.status == "draft" and r.created_by_id != user.id and not _sees_drafts(user)):
         raise api_error(404, "not_found", "Report not found.")
     return r
 
@@ -49,6 +55,8 @@ def _detail(db: Session, r: Report, user: User) -> dict[str, Any]:
 def list_reports(scope: Literal["mine", "all"] = "all", user: User = Depends(require_permission(Permission.ALERTS_READ)),
                  db: Session = Depends(get_db)):
     stmt = select(Report)
+    if not _sees_drafts(user):
+        stmt = stmt.where(or_(Report.status != "draft", Report.created_by_id == user.id))
     if scope == "mine":
         stmt = stmt.where(Report.created_by_id == user.id)
     return {"items": [_summary(r) for r in db.scalars(stmt.order_by(Report.updated_at.desc()).limit(500))]}
@@ -79,7 +87,7 @@ def create_report(body: CreateBody, request: Request, user: User = Depends(requi
 
 @router.get("/reports/{public_id}")
 def get_report(public_id: str, user: User = Depends(require_permission(Permission.ALERTS_READ)), db: Session = Depends(get_db)):
-    return _detail(db, _get(db, public_id), user)
+    return _detail(db, _get(db, public_id, user), user)
 
 
 class UpdateBody(StrictModel):
@@ -90,7 +98,7 @@ class UpdateBody(StrictModel):
 @router.patch("/reports/{public_id}")
 def update_report(public_id: str, body: UpdateBody, user: User = Depends(require_permission(Permission.REPORTS_CREATE)),
                   db: Session = Depends(get_db)):
-    r = _get(db, public_id)
+    r = _get(db, public_id, user)
     if r.created_by_id != user.id:
         raise api_error(403, "forbidden", "Only the author can edit this report.")
     if any(len(v) > 20_000 for v in body.sections.values()):
@@ -106,7 +114,7 @@ def update_report(public_id: str, body: UpdateBody, user: User = Depends(require
 @router.post("/reports/{public_id}/finalize")
 def finalize_report(public_id: str, request: Request, user: User = Depends(require_permission(Permission.REPORTS_CREATE)),
                     db: Session = Depends(get_db)):
-    r = _get(db, public_id)
+    r = _get(db, public_id, user)
     if r.created_by_id != user.id:
         raise api_error(403, "forbidden", "Only the author can finalize this report.")
     try:
@@ -122,7 +130,7 @@ def finalize_report(public_id: str, request: Request, user: User = Depends(requi
 @router.get("/reports/{public_id}/pdf")
 def report_pdf(public_id: str, request: Request, user: User = Depends(require_permission(Permission.ALERTS_READ)),
                db: Session = Depends(get_db)):
-    r = _get(db, public_id)
+    r = _get(db, public_id, user)
     pdf = svc.render_pdf(r, svc.facts_for(db, r))
     audit.record(db, action="report.export", outcome="success", request=request, actor=user, target_type="report", target_id=public_id,
                  details={"status": r.status})

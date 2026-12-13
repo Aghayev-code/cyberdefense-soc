@@ -68,7 +68,9 @@ def options(_: User = Depends(require_permission(Permission.EVENTS_READ)), setti
     }
 
 
-@router.post("/upload", response_model=BatchSummary, status_code=201)
+# Multipart body = file + a few form fields; the 64 KiB covers boundaries and fields. Enforced while the
+# body streams in, so an oversized upload is rejected before it is spooled to disk.
+@router.post("/upload", response_model=BatchSummary, status_code=201, max_body_size=get_settings().max_upload_bytes + 64 * 1024)
 async def upload(
     request: Request,
     file: Annotated[UploadFile, File()],

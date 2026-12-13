@@ -9,6 +9,7 @@ from typing import Any
 from app.core.enums import LogFormat
 
 MAX_RECORD_CHARS = 65_536
+TOO_DEEP = "JSON nesting is too deep. Log records must be flat or shallow objects."
 
 
 class FileValidationError(ValueError):
@@ -65,6 +66,8 @@ def _read_json(text: str) -> Iterator[RawRecord]:
             doc = json.loads(stripped)
         except json.JSONDecodeError as exc:
             raise FileValidationError(f"Invalid JSON document: {exc.msg} at line {exc.lineno}.") from None
+        except RecursionError:
+            raise FileValidationError(TOO_DEEP) from None
         yield from _json_items(doc)
         return
     if stripped.startswith("{") and "\n" not in stripped:
@@ -74,7 +77,7 @@ def _read_json(text: str) -> Iterator[RawRecord]:
             if container is not None:
                 yield from _json_items(container)
             else:
-                yield RawRecord(1, stripped, doc)
+                yield RawRecord(1, stripped[:2000], None, "JSON nesting is too deep") if _too_deep(doc) else RawRecord(1, stripped, doc)
             return
     # A multi-line JSON object wrapping an array ({"events": [...]})
     if stripped.startswith("{"):
@@ -82,7 +85,7 @@ def _read_json(text: str) -> Iterator[RawRecord]:
         if isinstance(doc, dict):
             container = _find_container(doc)
             if container is None:
-                yield RawRecord(1, stripped, doc)
+                yield RawRecord(1, stripped[:2000], None, "JSON nesting is too deep") if _too_deep(doc) else RawRecord(1, stripped, doc)
                 return
             yield from _json_items(container)
             return
@@ -98,10 +101,33 @@ def _read_json(text: str) -> Iterator[RawRecord]:
         except json.JSONDecodeError as exc:
             yield RawRecord(number, line, None, f"invalid JSON: {exc.msg}")
             continue
+        except RecursionError:
+            yield RawRecord(number, line[:2000], None, "JSON nesting is too deep")
+            continue
         if not isinstance(obj, dict):
             yield RawRecord(number, line, None, "JSON record must be an object")
             continue
+        if _too_deep(obj):
+            yield RawRecord(number, line[:2000], None, "JSON nesting is too deep")
+            continue
         yield RawRecord(number, line, obj)
+
+
+MAX_RECORD_DEPTH = 32
+
+
+def _too_deep(obj: Any, limit: int = MAX_RECORD_DEPTH) -> bool:
+    """Iterative nesting check, so later normalisation never recurses on hostile input."""
+    stack = [(obj, 1)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > limit:
+            return True
+        if isinstance(cur, dict):
+            stack.extend((v, depth + 1) for v in cur.values())
+        elif isinstance(cur, list):
+            stack.extend((v, depth + 1) for v in cur)
+    return False
 
 
 def _loads_or_none(s: str) -> Any:
@@ -109,6 +135,8 @@ def _loads_or_none(s: str) -> Any:
         return json.loads(s)
     except json.JSONDecodeError:
         return None
+    except RecursionError:
+        raise FileValidationError(TOO_DEEP) from None
 
 
 def _find_container(doc: dict) -> list | None:
@@ -122,6 +150,9 @@ def _json_items(items: Any) -> Iterator[RawRecord]:
     if not isinstance(items, list):
         raise FileValidationError("JSON must be an array of objects, JSON Lines, or an object with an 'events' array.")
     for i, obj in enumerate(items, 1):
+        if _too_deep(obj):
+            yield RawRecord(i, "(record omitted)", None, "JSON nesting is too deep")
+            continue
         raw = json.dumps(obj, ensure_ascii=False, separators=(", ", ": "))
         if not isinstance(obj, dict):
             yield RawRecord(i, raw[:2000], None, "JSON record must be an object")

@@ -4,6 +4,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -30,6 +31,9 @@ logger = logging.getLogger("soc.api")
 
 CLIENT_HEADER = "x-soc-client"
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# JSON API bodies are small; the log upload route sets its own, larger limit.
+DEFAULT_MAX_BODY_BYTES = 1024 * 1024
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 
 def create_app() -> FastAPI:
@@ -48,6 +52,7 @@ def create_app() -> FastAPI:
         docs_url=None if settings.is_production else "/api/docs",
         openapi_url=None if settings.is_production else "/api/openapi.json",
         redoc_url=None,
+        max_body_size=DEFAULT_MAX_BODY_BYTES,
     )
 
     app.add_middleware(
@@ -81,12 +86,25 @@ def create_app() -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.startswith("/api/"):
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        if settings.session_cookie_secure:
+            # Only meaningful (and only safe to send) when the site is served over HTTPS.
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/docs"):
             response.headers["Cache-Control"] = "no-store"
+            response.headers["Content-Security-Policy"] = API_CSP
         logger.info(
             "%s %s -> %s (%.1f ms) rid=%s", request.method, request.url.path, response.status_code, elapsed, request_id
         )
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # Report where and why validation failed, but never echo the submitted value back
+        # (it may be a password or other sensitive input).
+        errors = [{"loc": list(e.get("loc", ())), "type": e.get("type"), "msg": e.get("msg")} for e in exc.errors()[:20]]
+        return JSONResponse(status_code=422, content={"detail": errors})
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):

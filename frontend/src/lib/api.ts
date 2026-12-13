@@ -94,6 +94,7 @@ function extractError(status: number, body: unknown): ApiError {
       .join(' ')
     return new ApiError(status, 'validation_error', msg)
   }
+  if (status === 413) return new ApiError(status, 'too_large', 'The request is too large.')
   return new ApiError(status, 'error', status >= 500 ? 'The server encountered an error.' : 'Request failed.')
 }
 

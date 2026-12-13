@@ -16,6 +16,8 @@ from __future__ import annotations
 import fnmatch
 import ipaddress
 import re
+import re._constants as _sre_c  # stdlib regex parser internals, used read-only to vet rule regexes
+import re._parser as _sre_p
 from collections.abc import Callable
 from dataclasses import dataclass, field as dc_field
 from typing import Any
@@ -23,6 +25,60 @@ from typing import Any
 from app.ingestion.fields import _LOOKUP, norm_key
 
 MODIFIERS = {"contains", "startswith", "endswith", "re", "all", "cidr", "gt", "gte", "lt", "lte"}
+
+# Rule regexes run inside the API process (and any analyst can preview a rule), so they are vetted
+# against catastrophic backtracking (ReDoS) and applied to a bounded slice of each value.
+MAX_REGEX_LENGTH = 256
+MAX_REGEX_SUBJECT = 4096
+_REPEATS = (_sre_c.MAX_REPEAT, _sre_c.MIN_REPEAT, getattr(_sre_c, "POSSESSIVE_REPEAT", None))
+
+
+def _unbounded_repeat_inside(items) -> bool:
+    for op, av in items:
+        if op in _REPEATS and op is not None and av[1] > 1:
+            return True
+        if op is _sre_c.SUBPATTERN and _unbounded_repeat_inside(av[-1]):
+            return True
+        if op is _sre_c.BRANCH and any(_unbounded_repeat_inside(b) for b in av[1]):
+            return True
+    return False
+
+
+def _redos_risk(items) -> bool:
+    """True for a repeated group that itself repeats, e.g. (a+)+ or (a*b?)*, or that alternates, e.g. (a|ab)*."""
+    for op, av in items:
+        if op in _REPEATS and op is not None:
+            body = av[2]
+            if av[1] > 1 and (_unbounded_repeat_inside(body) or any(o is _sre_c.BRANCH for o, _ in _flatten(body))):
+                return True
+            if _redos_risk(body):
+                return True
+        elif op is _sre_c.SUBPATTERN and _redos_risk(av[-1]):
+            return True
+        elif op is _sre_c.BRANCH and any(_redos_risk(b) for b in av[1]):
+            return True
+    return False
+
+
+def _flatten(items):
+    for op, av in items:
+        yield op, av
+        if op is _sre_c.SUBPATTERN:
+            yield from _flatten(av[-1])
+
+
+def vet_regex(exp: str) -> re.Pattern:
+    if len(exp) > MAX_REGEX_LENGTH:
+        raise RuleError(f"regular expression is longer than {MAX_REGEX_LENGTH} characters")
+    try:
+        parsed = _sre_p.parse(exp)
+        rx = re.compile(exp, re.IGNORECASE)
+    except re.error as exc:
+        raise RuleError(f"invalid regular expression {exp!r}: {exc}") from None
+    if _redos_risk(parsed):
+        raise RuleError(f"regular expression {exp!r} nests repetition (for example (a+)+ or (a|b)*), which can "
+                        "take exponential time; rewrite it without a repeated group that repeats or alternates")
+    return rx
 
 # Normalized event fields a rule may reference directly.
 EVENT_FIELDS = {
@@ -87,11 +143,8 @@ def _compile_value_test(mods: list[str], expected: Any) -> Callable[[Any], bool]
     exp = str(expected)
     low = exp.lower()
     if "re" in mods:
-        try:
-            rx = re.compile(exp, re.IGNORECASE)
-        except re.error as exc:
-            raise RuleError(f"invalid regular expression {exp!r}: {exc}") from None
-        return lambda v: not _empty(v) and rx.search(str(v)) is not None
+        rx = vet_regex(exp)
+        return lambda v: not _empty(v) and rx.search(str(v)[:MAX_REGEX_SUBJECT]) is not None
     if "cidr" in mods:
         try:
             net = ipaddress.ip_network(exp, strict=False)

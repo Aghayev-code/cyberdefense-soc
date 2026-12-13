@@ -25,6 +25,14 @@ NEW_PASSWORD = "N3w-Strong-Pass!word"
 CLIENT_HEADERS = {"X-SOC-Client": "web"}
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from app.core.ratelimit import reset_all
+    reset_all()
+    yield
+    reset_all()
+
+
 @pytest.fixture
 def db_engine(tmp_path):
     engine = build_engine(f"sqlite:///{tmp_path / 'test.db'}")

@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import api_error, get_current_session, get_current_user
 from app.api.serializers import current_user_payload
 from app.core.config import Settings, get_settings
+from app.core.ratelimit import LOGIN_FAILURES_PER_IP, PASSWORD_CHANGE_FAILURES
 from app.core.security import password_policy_errors, verify_password
 from app.db.session import get_db
 from app.models import User, UserSession
@@ -17,6 +18,17 @@ GENERIC_LOGIN_ERROR = (
     "Sign-in failed. Check your username and password. "
     "After repeated failures the account is temporarily locked."
 )
+
+
+def _too_many(db: Session, request: Request, retry_after: int, *, scope: str, actor: User | None = None,
+              username: str | None = None) -> HTTPException:
+    audit.record(db, action=AuditAction.RATE_LIMITED, outcome="failure", request=request, actor=actor,
+                 actor_username=username, details={"scope": scope, "retry_after_seconds": retry_after})
+    db.commit()
+    return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                         detail={"code": "too_many_attempts",
+                                 "message": f"Too many failed attempts. Try again in {max(1, retry_after // 60 or 1)} minute(s)."},
+                         headers={"Retry-After": str(retry_after)})
 
 
 def _set_session_cookie(response: Response, settings: Settings, token: str) -> None:
@@ -49,9 +61,13 @@ def login(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
+    ip_key = audit.client_ip(request) or "unknown"
+    if wait := LOGIN_FAILURES_PER_IP.retry_after(ip_key):
+        raise _too_many(db, request, wait, scope="login_ip", username=body.username.strip().lower()[:64])
     try:
         result = auth.authenticate(db, settings, body.username, body.password, request)
     except auth.AuthenticationError:
+        LOGIN_FAILURES_PER_IP.hit(ip_key)
         raise api_error(status.HTTP_401_UNAUTHORIZED, "invalid_credentials", GENERIC_LOGIN_ERROR)
     _set_session_cookie(response, settings, result.token)
     return current_user_payload(result.user)
@@ -88,7 +104,10 @@ def change_password(
     db: Session = Depends(get_db),
 ):
     user = session.user
+    if wait := PASSWORD_CHANGE_FAILURES.retry_after(user.public_id):
+        raise _too_many(db, request, wait, scope="password_change", actor=user)
     if not verify_password(body.current_password, user.password_hash):
+        PASSWORD_CHANGE_FAILURES.hit(user.public_id)
         audit.record(
             db,
             action=AuditAction.PASSWORD_CHANGE,

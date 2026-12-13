@@ -3,7 +3,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models import User
 from app.services import organization
@@ -12,9 +11,10 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/health")
-def health(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+def health(db: Session = Depends(get_db)):
+    # Unauthenticated liveness probe: reports nothing about the deployment's configuration.
     db.execute(text("SELECT 1"))
-    return {"status": "ok", "database": "ok", "environment": settings.app_env}
+    return {"status": "ok", "database": "ok"}
 
 
 @router.get("/organization")
