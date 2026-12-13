@@ -1,5 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { PANEL_GUIDES } from '../../content/guide'
+import { useGuide } from '../../guide/GuideContext'
 import { Button } from '../ui/Button'
 import { Field, Input } from '../ui/Field'
 import { Modal } from '../ui/Modal'
@@ -13,12 +15,18 @@ export function Panel({ id, n, title, description, actions, children, className 
   children: ReactNode
   className?: string
 }) {
+  const { enabled: guideOn } = useGuide()
   return (
     <section id={id} aria-labelledby={`${id}-h`} className={cn('scroll-mt-20 rounded-lg border border-line bg-surface', className)}>
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-5 py-3">
         <div>
           <h3 id={`${id}-h`} className="text-sm font-semibold"><span className="mr-2 font-mono text-xs text-fg-subtle">{String(n).padStart(2, '0')}</span>{title}</h3>
           {description && <p className="mt-0.5 text-xs text-fg-muted">{description}</p>}
+          {guideOn && PANEL_GUIDES[id] && (
+            <p lang="az" className="mt-1.5 rounded border border-indigo-900/50 bg-indigo-950/30 px-2 py-1 text-xs text-indigo-200">
+              <span className="font-semibold">Bələdçi:</span> {PANEL_GUIDES[id]}
+            </p>
+          )}
         </div>
         {actions}
       </header>

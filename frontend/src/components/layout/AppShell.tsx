@@ -2,6 +2,8 @@ import { FlaskConical, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { MODULES } from '../../config/navigation'
+import { GuideProvider } from '../../guide/GuideContext'
+import { GuidePanel, GuideToggle } from '../guide/GuidePanel'
 import { Sidebar } from './Sidebar'
 import { UserMenu } from './UserMenu'
 
@@ -16,6 +18,7 @@ export function AppShell() {
   const title = usePageTitle()
 
   return (
+    <GuideProvider>
     <div className="flex h-full">
       <aside className="hidden w-60 shrink-0 border-r border-line bg-surface lg:block">
         <Sidebar />
@@ -61,13 +64,16 @@ export function AppShell() {
               <FlaskConical className="size-3.5" aria-hidden />
               LAB ENVIRONMENT · SYNTHETIC DATA
             </span>
+            <GuideToggle />
             <UserMenu />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto">
+          <GuidePanel />
           <Outlet />
         </main>
       </div>
     </div>
+    </GuideProvider>
   )
 }
