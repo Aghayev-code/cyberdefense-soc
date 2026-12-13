@@ -538,7 +538,7 @@ export interface Playbook {
 }
 
 export interface CustodyRecord {
-  action: 'collected' | 'verified' | 'retracted' | string
+  action: 'collected' | 'verified' | 'retracted' | 'annotated' | string
   at: string
   actor: UserRef | null
   sha256: string
@@ -558,7 +558,29 @@ export interface EvidenceRecord {
   sha256: string
   retracted_at: string | null
   retraction_reason: string | null
+  relevance: EvidenceRelevance | null
+  important: boolean
+  analyst_notes: string
+  finding_ids: string[]
+  observed_at: string | null
+  username: string | null
+  hostname: string | null
   custody: CustodyRecord[]
+}
+
+export type EvidenceRelevance = 'confirmed' | 'supporting' | 'unverified' | 'irrelevant'
+
+export interface Finding {
+  id: string
+  text: string
+  created_at: string
+}
+
+export interface EvidenceAnnotation {
+  relevance?: EvidenceRelevance | 'none'
+  important?: boolean
+  notes?: string
+  finding_ids?: string[]
 }
 
 export interface IntelIndicator {
@@ -655,6 +677,7 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   notes_updated_at: string | null
   mitre_selected: string[]
   correlation_judgements: Record<string, CorrelationJudgement>
+  findings: Finding[]
   mitre_catalog: { id: string; name: string; tactics: string[] }[]
   evidence: EvidenceRecord[]
   timeline: TimelineEntry[]

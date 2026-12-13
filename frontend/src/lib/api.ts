@@ -8,6 +8,7 @@ import type {
   Severity,
   EventDetail,
   EventSummary,
+  EvidenceAnnotation,
   Facets,
   IngestionOptions,
   LogCategory,
@@ -212,6 +213,14 @@ export const api = {
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/observation`, { method: 'POST', body }),
   retractEvidence: (id: string, evd: string, reason: string) =>
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/retract`, { method: 'POST', body: { reason } }),
+  annotateEvidence: (id: string, evd: string, body: EvidenceAnnotation) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/${encodeURIComponent(evd)}`, { method: 'PATCH', body }),
+  addFinding: (id: string, text: string) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/findings`, { method: 'POST', body: { text } }),
+  editFinding: (id: string, fid: string, text: string) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/findings/${encodeURIComponent(fid)}`, { method: 'PATCH', body: { text } }),
+  deleteFinding: (id: string, fid: string) =>
+    request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/findings/${encodeURIComponent(fid)}`, { method: 'DELETE' }),
   verifyEvidence: (id: string, evd: string) =>
     request<{ evidence_id: string; intact: boolean; sha256: string }>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/verify`, { method: 'POST' }),
   submitInvestigation: (id: string, body: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason?: string | null }) =>

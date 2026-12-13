@@ -1,7 +1,7 @@
 """Investigation workspace, evidence chain of custody, threat intelligence and playbooks."""
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, StrictBool
@@ -34,6 +34,8 @@ class Act:
     EVIDENCE_COLLECT = "evidence.collect"
     EVIDENCE_RETRACT = "evidence.retract"
     EVIDENCE_VERIFY = "evidence.verify"
+    EVIDENCE_ANNOTATE = "evidence.annotate"
+    FINDING_CHANGE = "investigation.finding"
     SUBMIT = "investigation.submit"
     REVIEW = "investigation.review"
     UPDATE = "investigation.update"
@@ -47,7 +49,8 @@ class Act:
 def _load(db: Session, public_id: str, user: User, *, write: bool = False) -> Investigation:
     inv = db.scalar(select(Investigation).where(Investigation.public_id == public_id)
                     .options(selectinload(Investigation.alert), selectinload(Investigation.analyst),
-                             selectinload(Investigation.evidence).selectinload(EvidenceItem.custody))
+                             selectinload(Investigation.evidence).selectinload(EvidenceItem.custody),
+                             selectinload(Investigation.evidence).selectinload(EvidenceItem.event))
                     .execution_options(populate_existing=True))
     if inv is None:
         raise api_error(404, "not_found", "Investigation not found.")
@@ -69,6 +72,10 @@ def _evidence_out(e: EvidenceItem) -> dict[str, Any]:
         "content": e.content, "description": e.description, "related_finding": e.related_finding,
         "collected_at": e.collected_at, "collected_by": _user_ref(e.collected_by), "sha256": e.sha256,
         "retracted_at": e.retracted_at, "retraction_reason": e.retraction_reason,
+        "relevance": e.relevance, "important": bool(e.important), "analyst_notes": e.analyst_notes or "",
+        "finding_ids": list(e.finding_ids or []),
+        "observed_at": e.event.timestamp if e.event else None,
+        "username": e.event.username if e.event else None, "hostname": e.event.hostname if e.event else None,
         "custody": [{"action": c.action, "at": c.at, "actor": _user_ref(c.actor), "sha256": c.sha256, "details": c.details or {}}
                     for c in e.custody],
     }
@@ -122,6 +129,7 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "notes": inv.notes or "", "notes_updated_at": inv.notes_updated_at,
         "mitre_selected": list(inv.mitre_selected or []),
         "correlation_judgements": dict(inv.correlation_judgements or {}),
+        "findings": list(inv.findings or []),
         "mitre_catalog": [{"id": t.id, "name": t.name, "tactics": [mitre.TACTIC_NAME[x] for x in t.tactics]}
                           for t in sorted(mitre.TECHNIQUES.values(), key=lambda t: t.id)],
         "evidence": [_evidence_out(e) for e in inv.evidence],
@@ -448,6 +456,74 @@ def verify_evidence(public_id: str, evidence_id: str, request: Request,
     _audit(db, request, user, Act.EVIDENCE_VERIFY, public_id, {"evidence": evidence_id, "result": "intact" if ok else "mismatch"})
     db.commit()
     return {"evidence_id": evidence_id, "intact": ok, "sha256": item.sha256}
+
+
+class AnnotateBody(StrictModel):
+    relevance: Literal["confirmed", "supporting", "unverified", "irrelevant", "none"] | None = None
+    important: StrictBool | None = None
+    notes: str | None = Field(None, max_length=2000)
+    finding_ids: list[Annotated[str, Field(max_length=8)]] | None = Field(None, max_length=20)
+
+
+@router.patch("/investigations/{public_id}/evidence/{evidence_id}")
+def annotate_evidence(public_id: str, evidence_id: str, body: AnnotateBody, request: Request,
+                      user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Classify relevance, flag as important, keep notes and link the item to findings. The snapshot is untouched."""
+    inv = _load(db, public_id, user, write=True)
+    item = _evidence(inv, evidence_id)
+    try:
+        changes = svc.annotate(db, inv, item, user, relevance=None if body.relevance == "none" else body.relevance,
+                               clear_relevance=body.relevance == "none", important=body.important, notes=body.notes,
+                               finding_ids=body.finding_ids)
+    except svc.InvestigationError as e:
+        raise _fail(e)
+    if changes:
+        _audit(db, request, user, Act.EVIDENCE_ANNOTATE, public_id, {"evidence": evidence_id, "fields": sorted(changes)})
+    db.commit()
+    return _respond(db, public_id, user)
+
+
+class FindingBody(StrictModel):
+    text: str = Field(min_length=5, max_length=300)
+
+
+@router.post("/investigations/{public_id}/findings", status_code=201)
+def create_finding(public_id: str, body: FindingBody, request: Request,
+                   user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    inv = _load(db, public_id, user, write=True)
+    try:
+        f = svc.add_finding(inv, body.text)
+    except svc.InvestigationError as e:
+        raise _fail(e)
+    _audit(db, request, user, Act.FINDING_CHANGE, public_id, {"finding": f["id"], "op": "add"})
+    db.commit()
+    return _respond(db, public_id, user)
+
+
+@router.patch("/investigations/{public_id}/findings/{finding_id}")
+def update_finding(public_id: str, finding_id: str, body: FindingBody, request: Request,
+                   user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    inv = _load(db, public_id, user, write=True)
+    try:
+        svc.edit_finding(inv, finding_id, body.text)
+    except svc.InvestigationError as e:
+        raise _fail(e)
+    _audit(db, request, user, Act.FINDING_CHANGE, public_id, {"finding": finding_id, "op": "edit"})
+    db.commit()
+    return _respond(db, public_id, user)
+
+
+@router.delete("/investigations/{public_id}/findings/{finding_id}")
+def remove_finding(public_id: str, finding_id: str, request: Request,
+                   user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    inv = _load(db, public_id, user, write=True)
+    try:
+        svc.delete_finding(db, inv, finding_id, user)
+    except svc.InvestigationError as e:
+        raise _fail(e)
+    _audit(db, request, user, Act.FINDING_CHANGE, public_id, {"finding": finding_id, "op": "delete"})
+    db.commit()
+    return _respond(db, public_id, user)
 
 
 # ---------------------------------------------------------------- submission & review

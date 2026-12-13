@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, Column, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import AlertStatus, IncidentStatus, InvestigationStatus
@@ -117,6 +118,7 @@ class Investigation(Base):
     mitre_selected: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Analyst's judgement of automatically correlated events: {event public id: {"meaningful": bool, "note": str, "at": iso}}.
     correlation_judgements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    findings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
     # ---- submission
     verdict: Mapped[str | None] = mapped_column(String(24), nullable=True)
     justification: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -164,6 +166,11 @@ class EvidenceItem(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     retracted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     retraction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # ---- analyst annotations: change over time, recorded in custody, never part of the integrity hash
+    relevance: Mapped[str | None] = mapped_column(String(16), nullable=True)  # confirmed | supporting | unverified | irrelevant
+    important: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    analyst_notes: Mapped[str] = mapped_column(Text, default="", server_default="")
+    finding_ids: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
 
     investigation = relationship("Investigation", back_populates="evidence")
     event = relationship("Event")

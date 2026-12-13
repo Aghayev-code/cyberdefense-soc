@@ -393,3 +393,81 @@ def submit(db: Session, inv: Investigation, user: User, *, verdict: str, justifi
     alert_svc.resolve(db, inv.alert, user, verdict, note, escalate=escalate,
                       details={"investigation": inv.public_id, "verdict": verdict})
     return ev
+
+
+# ---------------------------------------------------------------- evidence annotations & findings
+
+RELEVANCE = ("confirmed", "supporting", "unverified", "irrelevant")
+MAX_FINDINGS = 20
+
+
+def annotate(db: Session, inv: Investigation, item: EvidenceItem, user: User, *, relevance: str | None = None,
+             clear_relevance: bool = False, important: bool | None = None, notes: str | None = None,
+             finding_ids: list[str] | None = None) -> dict[str, Any]:
+    """Change the analyst's annotations of an evidence item. The collected snapshot and its hash never change;
+    every change is appended to the chain of custody so the history stays readable."""
+    _require_open(inv)
+    if item.retracted_at:
+        raise InvestigationError("evidence_retracted", "A retracted evidence item can no longer be annotated.")
+    changes: dict[str, Any] = {}
+    if clear_relevance and item.relevance is not None:
+        changes["relevance"] = {"from": item.relevance, "to": None}
+        item.relevance = None
+    elif relevance is not None and relevance != item.relevance:
+        if relevance not in RELEVANCE:
+            raise InvestigationError("invalid_relevance", "Unknown relevance class.", 422)
+        changes["relevance"] = {"from": item.relevance, "to": relevance}
+        item.relevance = relevance
+    if important is not None and important != bool(item.important):
+        changes["important"] = {"from": bool(item.important), "to": important}
+        item.important = important
+    if notes is not None and notes != (item.analyst_notes or ""):
+        changes["notes"] = {"length": len(notes)}
+        item.analyst_notes = notes
+    if finding_ids is not None:
+        known = {f["id"] for f in (inv.findings or [])}
+        unknown = [f for f in finding_ids if f not in known]
+        if unknown:
+            raise InvestigationError("unknown_finding", f"Unknown finding(s): {', '.join(unknown)}.", 422)
+        wanted = list(dict.fromkeys(finding_ids))
+        if wanted != list(item.finding_ids or []):
+            changes["findings"] = {"from": list(item.finding_ids or []), "to": wanted}
+            item.finding_ids = wanted
+    if changes:
+        db.add(CustodyEntry(evidence_id=item.id, action="annotated", actor_id=user.id, at=utcnow(), sha256=item.sha256,
+                            details=changes))
+    return changes
+
+
+def add_finding(inv: Investigation, text: str) -> dict[str, Any]:
+    _require_open(inv)
+    findings = list(inv.findings or [])
+    if len(findings) >= MAX_FINDINGS:
+        raise InvestigationError("too_many_findings", f"An investigation can hold at most {MAX_FINDINGS} findings.", 422)
+    used = {int(f["id"][1:]) for f in findings if f["id"][1:].isdigit()}
+    n = max(used, default=0) + 1
+    f = {"id": f"F{n}", "text": text, "created_at": utcnow().isoformat()}
+    inv.findings = [*findings, f]
+    return f
+
+
+def edit_finding(inv: Investigation, fid: str, text: str) -> dict[str, Any]:
+    _require_open(inv)
+    findings = [dict(f) for f in (inv.findings or [])]
+    for f in findings:
+        if f["id"] == fid:
+            f["text"] = text
+            inv.findings = findings
+            return f
+    raise InvestigationError("not_found", "Finding not found.", 404)
+
+
+def delete_finding(db: Session, inv: Investigation, fid: str, user: User) -> None:
+    _require_open(inv)
+    findings = list(inv.findings or [])
+    if not any(f["id"] == fid for f in findings):
+        raise InvestigationError("not_found", "Finding not found.", 404)
+    inv.findings = [f for f in findings if f["id"] != fid]
+    for item in inv.evidence:
+        if fid in (item.finding_ids or []) and not item.retracted_at:
+            annotate(db, inv, item, user, finding_ids=[x for x in item.finding_ids if x != fid])
