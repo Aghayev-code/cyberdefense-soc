@@ -42,7 +42,14 @@ def client_ip(request: Request | None) -> str | None:
     if request is None:
         return None
     peer = request.client.host if request.client else None
-    hops = get_settings().trusted_proxy_hops
+    settings = get_settings()
+    if settings.client_ip_header:
+        value = (request.headers.get(settings.client_ip_header) or "").strip()
+        try:
+            return str(ipaddress.ip_address(value))
+        except ValueError:
+            pass  # header missing or malformed: fall through to the next method
+    hops = settings.trusted_proxy_hops
     if hops:
         chain = [p.strip() for p in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if p.strip()]
         if len(chain) >= hops:

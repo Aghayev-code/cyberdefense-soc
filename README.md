@@ -119,8 +119,8 @@ server send the page CSP as a header.
 3. Wait for the first deploy (the image build takes a few minutes), then open the `onrender.com` URL.
 4. Sign in as `analyst` (junior) or `lead` (senior). Their temporary passwords are under the
    service's **Environment** tab. Both must be changed at first sign-in.
-5. After signing in, open **Profile → Recent activity**. If the IP shown is not yours, set
-   `TRUSTED_PROXY_HOPS` to `2` (see *Client IP* below).
+5. After signing in, check **Profile → Account activity → Source IP** shows your own address
+   (see *Client IP* below).
 
 **Free-plan caveats**:
 - The service sleeps after about 15 idle minutes, and the first request then takes up to a minute.
@@ -149,10 +149,16 @@ On start the container:
    secrets are set. It never prints or generates passwords and never changes existing accounts;
 3. serves on `$PORT` as an unprivileged user.
 
-**Client IP**: set `TRUSTED_PROXY_HOPS` to the number of proxies that append to `X-Forwarded-For`.
-Render uses `1`; a plain Docker host with no proxy uses `0`. The client address is read from the
-right end of the header, which clients cannot forge. A wrong value can only merge clients together
-in the rate limiter; it cannot let one client choose its own address.
+**Client IP**: the audit trail and the per-IP login limit need the real client address.
+- `CLIENT_IP_HEADER` names a header that the edge proxy always overwrites. On Render it is
+  `cf-connecting-ip`, because Render serves through Cloudflare.
+- Otherwise, `TRUSTED_PROXY_HOPS` gives the number of proxies that append to `X-Forwarded-For`, and
+  the address is read from the right end, which clients cannot forge.
+- With neither set, the TCP peer is used (a plain Docker host with no proxy).
+
+A wrong value can only merge clients together in the rate limiter; it cannot let one client choose
+its own address. On Render, `X-Forwarded-For`'s right end turned out to be a rotating internal
+proxy (10.x), which is why the Blueprint uses the Cloudflare header.
 
 ## Log management (Phase 2)
 

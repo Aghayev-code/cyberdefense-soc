@@ -308,3 +308,20 @@ def test_client_ip_uses_the_rightmost_trusted_hop(settings, monkeypatch):
     monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
     assert client_ip(req("1.1.1.1, 203.0.113.5, 10.1.1.1")) == "203.0.113.5"
     assert client_ip(req("203.0.113.5")) == "10.0.0.9"
+
+
+def test_client_ip_header_set_by_the_edge_proxy_is_preferred(settings, monkeypatch):
+    from starlette.requests import Request
+
+    from app.services.audit import client_ip
+
+    def req(headers):
+        return Request({"type": "http", "client": ("10.192.97.13", 1),
+                        "headers": [(k.encode(), v.encode()) for k, v in headers.items()]})
+
+    monkeypatch.setattr(settings, "client_ip_header", "cf-connecting-ip")
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    assert client_ip(req({"cf-connecting-ip": "37.114.145.107", "x-forwarded-for": "1.2.3.4, 10.0.0.1"})) == "37.114.145.107"
+    # missing or malformed header falls back to the hop count, then the peer
+    assert client_ip(req({"x-forwarded-for": "1.2.3.4, 198.51.100.9"})) == "198.51.100.9"
+    assert client_ip(req({"cf-connecting-ip": "evil"})) == "10.192.97.13"

@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # peer address (no proxy). The client IP is taken that many entries from the RIGHT, the part a
     # client cannot forge; entries further left are client-supplied and are ignored.
     trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+    # A single header that the edge proxy always OVERWRITES with the real client address (for example
+    # Cloudflare's "cf-connecting-ip", used by Render). Takes precedence over TRUSTED_PROXY_HOPS when
+    # present. Only set this when every request reaches the app through that proxy.
+    client_ip_header: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
     # Built frontend (frontend/dist) to serve from the same origin, as in the Docker image.
     static_dir: str | None = None
