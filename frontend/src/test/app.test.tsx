@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { MODULES } from '../config/navigation'
+import { CURRENT_PHASE, MODULES } from '../config/navigation'
 import { populatedDashboard } from './fixtures'
 import { makeUser, mockFetch, ORG, renderApp } from './utils'
 
@@ -76,11 +76,12 @@ describe('SOC console shell', () => {
     expect(links.map((l) => l.textContent)).toEqual(expect.arrayContaining(MODULES.map((m) => expect.stringContaining(m.label))))
   })
 
-  it('labels unimplemented modules as scheduled instead of showing fake data', async () => {
+  it.skipIf(!MODULES.some((m) => m.phase > CURRENT_PHASE))('labels unimplemented modules as scheduled instead of showing fake data', async () => {
+    const pending = MODULES.find((m) => m.phase > CURRENT_PHASE)!
     mockOnboarded()
-    renderApp('/alerts')
-    expect(await screen.findByText(/not yet available · scheduled for phase 4/i)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Alert Queue', level: 2 })).toBeInTheDocument()
+    renderApp(pending.path)
+    expect(await screen.findByText(new RegExp(`not yet available · scheduled for phase ${pending.phase}`, 'i'))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: pending.label, level: 2 })).toBeInTheDocument()
   })
 
   it('switches mentor explanations between Azerbaijani and English', async () => {

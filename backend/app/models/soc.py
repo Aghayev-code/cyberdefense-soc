@@ -58,11 +58,45 @@ class Alert(Base):
     first_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
-    assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    # ---- triage (Phase 4)
+    priority: Mapped[str] = mapped_column(String(4), default="P3", server_default="P3", index=True)
+    priority_score: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    priority_factors: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    ack_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    sla_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True, index=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    acknowledged_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    resolution: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
     events = relationship("Event", secondary=alert_events, back_populates="alerts", order_by="Event.timestamp")
     rule = relationship("DetectionRule")
+    assignee = relationship("User", foreign_keys=[assigned_to_id])
+    activities = relationship("AlertActivity", back_populates="alert", order_by="AlertActivity.created_at", cascade="all, delete-orphan")
+
+
+class AlertActivity(Base):
+    """Append-only lifecycle history of an alert: status changes, assignment and analyst notes."""
+
+    __tablename__ = "alert_activities"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    action: Mapped[str] = mapped_column(String(32))
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    alert = relationship("Alert", back_populates="activities")
+    actor = relationship("User")
 
 
 class Investigation(Base):

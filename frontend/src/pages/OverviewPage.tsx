@@ -188,7 +188,7 @@ export function OverviewPage() {
                     {data.recent_alerts.map((a) => (
                       <li key={a.public_id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
                         <div className="min-w-0">
-                          <p className="truncate">{a.title}</p>
+                          <Link to={`/alerts/${a.public_id}`} className="block truncate hover:underline">{a.title}</Link>
                           <p className="font-mono text-[11px] text-fg-subtle">{a.public_id} · {formatTimestamp(a.created_at, tz)}</p>
                         </div>
                         <SeverityBadge severity={a.severity} />

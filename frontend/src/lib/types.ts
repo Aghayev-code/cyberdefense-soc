@@ -361,3 +361,150 @@ export interface RuleUpdate {
   timeframe_seconds?: number
   reason: string
 }
+
+// ---------------------------------------------------------------- Phase 4: alert queue
+export type AlertStatus = 'new' | 'acknowledged' | 'investigating' | 'escalated' | 'resolved' | 'closed'
+export type Priority = 'P1' | 'P2' | 'P3' | 'P4'
+export type SlaStatus = 'on_track' | 'at_risk' | 'breached' | 'met' | 'missed' | 'n/a'
+
+export interface UserRef {
+  public_id: string
+  full_name: string
+  username: string
+}
+
+export interface SlaInfo {
+  status: SlaStatus
+  ack_status: 'pending' | 'breached' | 'met' | 'missed' | 'n/a'
+  ack_due_at: string | null
+  due_at: string | null
+  remaining_seconds: number | null
+  stopped_at?: string
+}
+
+export interface AlertSummary {
+  public_id: string
+  title: string
+  severity: Severity
+  priority: Priority
+  priority_score: number
+  status: AlertStatus
+  rule_id: string | null
+  rule_title: string | null
+  category: LogCategory | null
+  confidence: 'low' | 'medium' | 'high'
+  mitre: string[]
+  entity_user: string | null
+  entity_host: string | null
+  entity_src_ip: string | null
+  entity_dst_ip: string | null
+  event_count: number
+  created_at: string
+  first_event_at: string | null
+  last_event_at: string | null
+  assigned_to: UserRef | null
+  sla: SlaInfo
+  attention: string[]
+  investigation_id: string | null
+  resolution: string | null
+}
+
+export interface PriorityFactor {
+  factor: 'severity' | 'confidence' | 'asset' | 'context' | 'impact'
+  label: string
+  points: number
+  max_points: number
+  explanation: string
+}
+
+export interface AssetContext {
+  role: 'host' | 'source' | 'destination'
+  hostname: string
+  ip_address: string | null
+  asset_type: string
+  os: string
+  criticality: 'low' | 'medium' | 'high' | 'critical'
+  business_function: string
+  owner: string
+  location: string
+  network_zone: string
+  notes: string
+}
+
+export interface IdentityContext {
+  username: string
+  display_name: string
+  department: string
+  title: string
+  account_type: 'user' | 'admin' | 'service'
+  privileged: boolean
+  primary_host: string | null
+  manager: string | null
+  notes: string
+}
+
+export interface AlertActivityEntry {
+  action: string
+  from_status: AlertStatus | null
+  to_status: AlertStatus | null
+  note: string
+  details: Record<string, unknown>
+  created_at: string
+  actor: UserRef | null
+}
+
+export interface AlertDetail extends AlertSummary {
+  description: string
+  rule: {
+    rule_id: string
+    title: string
+    version_at_alert: number | null
+    current_version: number
+    logic: string
+    description: string
+    falsepositives: string[]
+    source: 'native' | 'sigma'
+  } | null
+  aggregate_value: number | null
+  group_key: Record<string, unknown> | null
+  priority_factors: PriorityFactor[]
+  acknowledged_at: string | null
+  escalated_at: string | null
+  resolved_at: string | null
+  closed_at: string | null
+  assigned_at: string | null
+  events: EventSummary[]
+  events_total: number
+  assets: AssetContext[]
+  identity: IdentityContext | null
+  techniques: MitreTechnique[]
+  related_alerts: AlertSummary[]
+  activity: AlertActivityEntry[]
+}
+
+export interface AlertQueueSummary {
+  by_status: Record<AlertStatus, number>
+  by_priority: Record<Priority, number>
+  open: number
+  unassigned: number
+  mine: number
+  breached: number
+  at_risk: number
+  attention: number
+  ack_breached: number
+  generated_at: string
+}
+
+export interface AnalystRef extends UserRef {
+  role: string
+  job_title: string
+  open_alerts: number
+}
+
+export interface SlaPolicyOut {
+  policies: { priority: Priority; acknowledge_minutes: number; resolve_minutes: number; updated_at: string; updated_by: string | null }[]
+  thresholds: { priority: Priority; min_score: number }[]
+  at_risk_fraction: number
+  factors: { factor: string; label: string; max_points: number; scale: Record<string, number> }[]
+  alerts_recalculated?: number
+}

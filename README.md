@@ -165,6 +165,36 @@ benign admin maintenance, approved offsite backups and a stale service-account c
 ground truth (expected verdict, whether escalation is required, key facts) is stored only in a backend
 table that the API never serializes; it is used later to grade investigations.
 
+## Alert queue (Phase 4)
+
+**Lifecycle.** New → Acknowledged → Investigating → Escalated / Resolved → Closed. Acknowledging
+assigns the alert to you if it is unassigned. Starting an investigation creates the investigation
+record. Escalation and resolution come from the investigation verdict (Phase 5), and closing or
+reopening is a senior review step. Every change is appended to the alert's activity history and the
+audit log.
+
+**Assignment.** Juniors can take unassigned alerts or release their own; seniors (shift lead) can
+assign to anyone. The queue supports bulk acknowledge and bulk assign.
+
+**Priority model** (computed when the alert is raised, stored with an explanation per factor):
+
+| Factor | Points |
+|---|---|
+| Severity | critical 40 · high 30 · medium 20 · low 10 · info 5 |
+| Detection confidence | high 15 · medium 10 · low 5 |
+| Asset importance (inventory criticality of the most important host involved) | critical 25 · high 18 · medium 10 · low 5 · unknown 8 |
+| Context | privileged account +10 · executive +6 · external source +5 · +5 per related open alert on the same entity (max 10); capped at 20 |
+| Business impact (from mapped ATT&CK tactics) | exfiltration/impact 10 · privilege escalation, persistence, C2 8 · execution, defense evasion 7 · … |
+
+Score ≥ 75 → P1, ≥ 55 → P2, ≥ 35 → P3, else P4. The asset inventory and identity directory of the
+fictional organization (`backend/app/org/directory.py`) provide the context.
+
+**SLA.** Editable per priority (senior/manager, audited with a reason; open alerts are recalculated).
+Defaults: P1 15 min / 4 h, P2 30 min / 8 h, P3 2 h / 24 h, P4 8 h / 72 h (acknowledge / respond). The
+acknowledge clock stops on acknowledgement. The response clock stops on resolution or escalation, and
+the last 25% of the window counts as *at risk*. The queue highlights alerts that need attention: SLA
+at risk or breached, acknowledgement overdue, or an unassigned P1/P2.
+
 ## Tests
 
 ```bash
@@ -179,7 +209,7 @@ cd frontend && npm test && npm run typecheck && npm run build
 | 1 | Foundation, authentication, onboarding, profile, roles, navigation | **Done** |
 | 2 | SOC dashboard, log ingestion, normalization, Log Explorer, Windows Event ID reference | **Done** |
 | 3 | Python detection engine, 10 rules, Sigma-inspired definitions and import | **Done** |
-| 4 | Alert queue, priority model, SLA, assignment, lifecycle | Planned |
+| 4 | Alert queue, priority model, SLA, assignment, lifecycle | **Done** |
 | 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | Planned |
 | 6 | Incidents, case management, reports (PDF), shift management | Planned |
 | 7 | Scenarios, Detection Rule Testing Lab, MITRE ATT&CK, Learning Center, performance | Planned |

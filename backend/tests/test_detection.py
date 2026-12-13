@@ -16,6 +16,7 @@ from app.models import Alert, AuditLog, DetectionRule, Event, SimulatedActivity,
 from app.services.detection import detect_after_ingest
 from app.simulation.inject import inject, tag_events
 from app.simulation.patterns import PATTERNS
+from tests.helpers import ingest_generated
 
 T0 = datetime(2026, 12, 10, 8, 0, tzinfo=timezone.utc)
 
@@ -143,22 +144,7 @@ def test_sliding_window_threshold_and_chaining():
 
 # ---------------------------------------------------------------- end to end
 
-def _ingest_generated(db, *, patterns=(), seed=11, hours=12):
-    end = datetime.now(timezone.utc)
-    files = generator.generate(hours, "normal", list(LogCategory), seed=seed, end=end)
-    injections = []
-    if patterns:
-        files, injections = inject(db, files, [PATTERNS[p] for p in patterns], end - timedelta(hours=hours),
-                                   end - timedelta(minutes=16), random.Random(seed))
-    batches = []
-    for f in files:
-        b = ingest(db, get_settings(), IngestRequest(content=f.content, filename=f.filename, category=f.category,
-                                                     origin=DataOrigin.GENERATED, file_format=f.file_format,
-                                                     default_hostname="WEB-01" if f.category is LogCategory.WEB else None), None)
-        tag_events(db, b, injections)
-        db.commit()
-        batches.append(b)
-    return detect_after_ingest(db, batches, None)
+_ingest_generated = ingest_generated
 
 
 def test_baseline_traffic_raises_no_alerts(db):

@@ -119,6 +119,10 @@ def _cmd_seed_demo(args) -> int:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
         added = sync_native_rules(db)
+        from app.services.alerts import sync_directory
+
+        sync_directory(db)
+        db.commit()
     print("Mentor persona: Michael Carter (system account, cannot sign in)")
     for account, password, role in ((user, temp, "Junior SOC Analyst"), (lead, lead_temp, "Senior SOC Analyst / Shift Lead")):
         if password:

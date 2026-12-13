@@ -1,12 +1,17 @@
 from app.models.audit import AuditLog
+from app.models.context import Asset, Identity, SlaPolicy
 from app.models.detection import DetectionRule, DetectionRun, SimulatedActivity
 from app.models.logs import Event, IngestionBatch, IngestionError
 from app.models.onboarding import OnboardingStepCompletion
-from app.models.soc import Alert, Incident, Investigation, alert_events
+from app.models.soc import Alert, AlertActivity, Incident, Investigation, alert_events
 from app.models.user import User, UserSession
 
 __all__ = [
     "Alert",
+    "AlertActivity",
+    "Asset",
+    "Identity",
+    "SlaPolicy",
     "AuditLog",
     "DetectionRule",
     "DetectionRun",

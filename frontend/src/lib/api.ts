@@ -17,6 +17,12 @@ import type {
   DetectionRunOut,
   MitreTechnique,
   RuleDetail,
+  AlertDetail,
+  AlertQueueSummary,
+  AlertSummary,
+  AnalystRef,
+  Priority,
+  SlaPolicyOut,
   RulePreview,
   RuleSummary,
   RuleUpdate,
@@ -129,6 +135,24 @@ export const api = {
   sampleDownloadUrl: (key: string) => `/api/ingestion/samples/${encodeURIComponent(key)}/download`,
   generate: (body: { hours: number; intensity: 'low' | 'normal' | 'high'; categories: LogCategory[]; seed?: number; simulated_activity?: number }) =>
     request<{ batches: BatchSummary[]; total_accepted: number; simulated_activity: number; alerts_created: number }>('/ingestion/generate', { method: 'POST', body }),
+
+  alerts: (params: URLSearchParams) => request<Page<AlertSummary> & { generated_at: string }>(`/alerts?${params.toString()}`),
+  alertSummary: () => request<AlertQueueSummary>('/alerts/summary'),
+  alert: (id: string) => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}`),
+  acknowledgeAlert: (id: string, note = '') => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST', body: { note } }),
+  assignAlert: (id: string, assignee: string | null, note = '') =>
+    request<AlertDetail>(`/alerts/${encodeURIComponent(id)}/assign`, { method: 'POST', body: { assignee, note } }),
+  investigateAlert: (id: string) =>
+    request<{ investigation_id: string; alert: AlertDetail }>(`/alerts/${encodeURIComponent(id)}/investigate`, { method: 'POST' }),
+  alertNote: (id: string, note: string) => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { note } }),
+  closeAlert: (id: string, note: string) => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}/close`, { method: 'POST', body: { note } }),
+  reopenAlert: (id: string, note: string) => request<AlertDetail>(`/alerts/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { note } }),
+  bulkAlerts: (body: { action: 'acknowledge' | 'assign'; alert_ids: string[]; assignee?: string | null; note?: string }) =>
+    request<{ results: { alert_id: string; ok: boolean; message: string }[]; succeeded: number; failed: number }>('/alerts/bulk', { method: 'POST', body }),
+  analysts: () => request<AnalystRef[]>('/analysts'),
+  slaPolicy: () => request<SlaPolicyOut>('/sla-policy'),
+  updateSlaPolicy: (body: { policies: { priority: Priority; acknowledge_minutes: number; resolve_minutes: number }[]; reason: string }) =>
+    request<SlaPolicyOut>('/sla-policy', { method: 'PUT', body }),
 
   rules: () => request<RuleSummary[]>('/rules'),
   rule: (id: string) => request<RuleDetail>(`/rules/${encodeURIComponent(id)}`),

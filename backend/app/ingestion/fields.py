@@ -23,7 +23,7 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "destination_port": ("dstport", "dport", "destinationport", "destport", "idrespp", "dpt"),
     "protocol": ("proto", "protocol", "transport", "ipprotocol"),
     "username": ("targetusername", "username", "user", "usr", "accountname", "login", "remoteuser", "subjectusername",
-                 "userid", "uid", "principal"),
+                 "userid", "principal"),  # not "uid": in Zeek logs it is the connection id
     "hostname": ("computer", "hostname", "host", "computername", "device", "devicename", "server", "servername",
                  "dvc", "node", "devname"),
     "event_code": ("eventid", "eventcode", "eventidentifier", "winlogeventid"),

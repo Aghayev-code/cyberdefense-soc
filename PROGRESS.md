@@ -8,8 +8,8 @@ tests pass. If a run is interrupted, resume from the first phase not marked done
 | 1 | Foundation, authentication, onboarding, profile | done |
 | 2 | Dashboard, log ingestion, Log Explorer, Windows Event ID reference | done |
 | 3 | Detection engine (8+ rules, Sigma-inspired), MITRE ATT&CK data | done |
-| 4 | Alert queue, priority, SLA, assignment, lifecycle | in progress |
-| 5 | Investigation workspace (11 panels), evidence chain of custody, playbooks, threat intel, mentor evaluation | pending |
+| 4 | Alert queue, priority, SLA, assignment, lifecycle | done |
+| 5 | Investigation workspace (11 panels), evidence chain of custody, playbooks, threat intel, mentor evaluation | in progress |
 | 6 | Incidents, case management, PDF reports, shift management | pending |
 | 7 | Scenarios (10), Detection Rule Testing Lab, MITRE page, Learning Center, performance/XP | pending |
 | 8 | Integration, security review, performance, QA, UI refinement, final summary | pending |

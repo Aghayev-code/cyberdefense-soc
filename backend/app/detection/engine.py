@@ -231,6 +231,9 @@ def _create_alert(db: Session, rule: DetectionRule, run: DetectionRun, agg: Aggr
     db.add(alert)
     db.flush()
     db.execute(insert(alert_events), [{"alert_id": alert.id, "event_id": e["id"]} for e in evs])
+    from app.services.alerts import apply_triage  # local import: services depend on detection
+
+    apply_triage(db, alert)
     return alert
 
 
@@ -248,7 +251,10 @@ def evaluate(rule: DetectionRule, events: list[dict]) -> tuple[list[dict], list[
 def run_detection(db: Session, *, trigger: str, user: User | None = None, categories: Iterable[str] | None = None,
                   rule_ids: Iterable[int] | None = None, after_alert_hook=None) -> DetectionRun:
     """Run enabled rules (optionally limited to categories or rule ids) and commit the alerts."""
+    from app.services.alerts import sync_directory
+
     sync_native_rules(db)
+    sync_directory(db)
     run = DetectionRun(trigger=trigger, triggered_by_id=user.id if user else None, started_at=utcnow(), details=[])
     db.add(run)
     db.flush()

@@ -17,7 +17,7 @@ from app.models import Alert, AuditLog, Event, Incident, IngestionBatch, Investi
 
 RangeKey = Literal["24h", "7d", "30d", "all"]
 RANGES: dict[str, timedelta | None] = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30), "all": None}
-ACTIVITY_PREFIXES = ("log.", "alert.", "investigation.", "incident.", "case.", "rule.", "shift.")
+ACTIVITY_PREFIXES = ("log.", "alert.", "investigation.", "incident.", "case.", "rule.", "shift.", "sla.", "detection.", "evidence.", "report.")
 _SEV_ORDER = [s.value for s in Severity]
 
 

@@ -30,6 +30,7 @@ class Permission(StrEnum):
     ALERTS_READ = "alerts:read"
     ALERTS_TRIAGE = "alerts:triage"
     ALERTS_ASSIGN = "alerts:assign"
+    SLA_MANAGE = "sla:manage"
     INVESTIGATIONS_WORK = "investigations:work"
     INVESTIGATIONS_REVIEW = "investigations:review"
     INCIDENTS_MANAGE = "incidents:manage"
@@ -58,6 +59,7 @@ _JUNIOR = {
 }
 _SENIOR = _JUNIOR | {
     Permission.ALERTS_ASSIGN,
+    Permission.SLA_MANAGE,
     Permission.INVESTIGATIONS_REVIEW,
     Permission.INCIDENTS_MANAGE,
     Permission.RULES_MANAGE,
