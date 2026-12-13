@@ -44,6 +44,8 @@ class IngestionBatch(Base):
     first_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     last_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     notes: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Alerts raised by the detection run that followed this ingestion.
+    alerts_created: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     started_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
@@ -115,6 +117,8 @@ class Event(Base):
     raw_message: Mapped[str] = mapped_column(Text)
     parse_warnings: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     extra: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Hidden ground truth link for injected lab activity; never exposed through the events API.
+    simulation_id: Mapped[int | None] = mapped_column(ForeignKey("simulated_activities.id", ondelete="SET NULL"), nullable=True, index=True)
 
     batch: Mapped[IngestionBatch] = relationship()
     alerts = relationship("Alert", secondary="alert_events", back_populates="events", viewonly=True)

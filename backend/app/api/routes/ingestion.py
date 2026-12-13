@@ -1,5 +1,7 @@
 import hashlib
+import random
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import PurePath
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -28,7 +30,10 @@ from app.schemas.logs import (
     SampleOut,
 )
 from app.services import audit
+from app.simulation.inject import inject, tag_events
+from app.simulation.patterns import PATTERNS
 from app.services.audit import AuditAction
+from app.services.detection import detect_after_ingest
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
 
@@ -112,6 +117,7 @@ async def upload(
         )
     except IngestionFailed as exc:
         raise _failed(exc)
+    detect_after_ingest(db, [batch], user)
     return batch_summary(batch)
 
 
@@ -229,6 +235,7 @@ def load_sample(
         )
     except IngestionFailed as exc:
         raise _failed(exc)
+    detect_after_ingest(db, [batch], user)
     return batch_summary(batch)
 
 
@@ -245,19 +252,31 @@ def generate_lab_traffic(
         raise api_error(422, "too_many_events",
                         f"This run would generate about {estimate} events; the limit is {settings.max_generated_events}. "
                         "Reduce the hours, intensity or categories.")
-    files = generator.generate(body.hours, body.intensity, body.categories, seed=body.seed)
+    end = datetime.now(timezone.utc)
+    files = generator.generate(body.hours, body.intensity, body.categories, seed=body.seed, end=end)
+    injections = []
+    if body.simulated_activity:
+        rng = random.Random(body.seed)
+        chosen = rng.sample(list(PATTERNS.values()), body.simulated_activity)
+        files, injections = inject(db, files, chosen, end - timedelta(hours=body.hours), end - timedelta(minutes=16), rng)
     run_note = f"Lab generator: {body.hours}h, {body.intensity} intensity" + (f", seed {body.seed}" if body.seed is not None else "")
     batches = []
     for f in files:
         try:
-            batches.append(ingest(
+            batch = ingest(
                 db, settings,
                 IngestRequest(content=f.content, filename=f.filename, category=f.category, origin=DataOrigin.GENERATED,
                               file_format=f.file_format, default_hostname="WEB-01" if f.category is LogCategory.WEB else None,
                               notes=run_note),
                 user, request,
-            ))
+            )
         except IngestionFailed as exc:  # pragma: no cover - generator output always parses
             raise _failed(exc)
+        if injections:
+            tag_events(db, batch, injections)
+            db.commit()
+        batches.append(batch)
+    run = detect_after_ingest(db, batches, user)
     summaries = [batch_summary(b) for b in batches]
-    return GenerateResponse(batches=summaries, total_accepted=sum(b.accepted_records for b in batches))
+    return GenerateResponse(batches=summaries, total_accepted=sum(b.accepted_records for b in batches),
+                            simulated_activity=len(injections), alerts_created=run.alerts_created if run else 0)

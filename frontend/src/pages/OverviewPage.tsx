@@ -100,7 +100,7 @@ export function OverviewPage() {
           <Kpi label="Total events" value={formatNumber(m.total_events)} sub={`Events with a timestamp in ${rangeText}`}
             help="Count of normalized events whose own event time falls in the selected range. Rejected records are not counted." />
           <Kpi label="Total alerts" value={formatNumber(m.total_alerts)}
-            sub={m.total_alerts ? `Created in ${rangeText}` : 'Alerts are raised by the detection engine (Phase 3)'}
+            sub={m.total_alerts ? `Created in ${rangeText}` : 'Raised when detection rules match events'}
             help="Count of alerts created in the selected range, regardless of status." />
           <Kpi label="Critical alerts" value={formatNumber(m.critical_alerts)} severity="critical"
             sub={`Critical severity, ${rangeText}`} help="Alerts with severity Critical created in the selected range." />
@@ -158,8 +158,7 @@ export function OverviewPage() {
             >
               {data.alert_trend.length === 0 ? (
                 <EmptyState icon={BellOff} title="No alerts in this range">
-                  Alerts are generated when detection rules match events. The detection engine is scheduled for Phase 3,
-                  so this chart stays empty until then.
+                  Alerts are raised when detection rules match ingested events. Ingest or generate lab data to populate this chart.
                 </EmptyState>
               ) : (
                 <TimeBarChart ariaLabel="Alerts over time by severity" data={alertBuckets(data)} series={ALERT_SERIES}
@@ -183,7 +182,7 @@ export function OverviewPage() {
             <div className="space-y-4">
               <Card title="Recent alerts" bodyClassName="p-0">
                 {data.recent_alerts.length === 0 ? (
-                  <EmptyState title="No alerts yet">Alerts will appear here once detection rules run (Phase 3).</EmptyState>
+                  <EmptyState title="No alerts yet">Alerts appear here once detection rules match ingested events.</EmptyState>
                 ) : (
                   <ul className="divide-y divide-line">
                     {data.recent_alerts.map((a) => (
@@ -330,7 +329,7 @@ function SeverityCard({ data }: { data: DashboardData }) {
     >
       {total === 0 ? (
         <EmptyState title={mode === 'alerts' ? 'No alerts in this range' : 'No events in this range'}>
-          {mode === 'alerts' ? 'Alert severities appear once the detection engine (Phase 3) raises alerts.' : undefined}
+          {mode === 'alerts' ? 'Alert severities appear once detection rules raise alerts.' : undefined}
         </EmptyState>
       ) : (
         <BarList

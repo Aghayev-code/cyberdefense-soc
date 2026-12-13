@@ -22,6 +22,10 @@ class AuditAction:
     LOG_SAMPLE_LOAD = "log.sample_load"
     LOG_GENERATE = "log.generate"
     LOG_PURGE = "log.purge"
+    RULE_UPDATE = "rule.update"
+    RULE_IMPORT = "rule.import"
+    RULE_DELETE = "rule.delete"
+    DETECTION_RUN = "detection.run"
 
 
 def client_ip(request: Request | None) -> str | None:

@@ -118,7 +118,8 @@ function ResultCallout({ batch, onOpenBatch }: { batch: BatchSummary; onOpenBatc
     <Callout tone={batch.rejected_records ? 'warning' : 'success'} title={`${batch.public_id}: ${batch.filename}`}>
       <p>
         {formatNumber(batch.total_records)} records read · {formatNumber(batch.accepted_records)} accepted ·{' '}
-        {formatNumber(batch.rejected_records)} rejected · {formatNumber(batch.warning_records)} with warnings
+        {formatNumber(batch.rejected_records)} rejected · {formatNumber(batch.warning_records)} with warnings ·{' '}
+        {formatNumber(batch.alerts_created)} alert(s) raised
       </p>
       <p className="mt-1 flex flex-wrap gap-3">
         <Link to={`/logs?batch=${batch.public_id}`} className="underline">View events</Link>
@@ -245,9 +246,10 @@ function GeneratorCard({ options, onDone, onOpenBatch }: { options: IngestionOpt
   const [intensity, setIntensity] = useState<'low' | 'normal' | 'high'>('normal')
   const [cats, setCats] = useState<LogCategory[]>(CATEGORIES)
   const [seed, setSeed] = useState('')
+  const [activity, setActivity] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ batches: BatchSummary[]; total_accepted: number } | null>(null)
+  const [result, setResult] = useState<{ batches: BatchSummary[]; total_accepted: number; simulated_activity: number; alerts_created: number } | null>(null)
 
   const estimate = Math.floor(cats.reduce((s, c) => s + options.generator_intensity[intensity] * (options.generator_category_share[c] ?? 0), 0) * hours)
   const tooMany = estimate > options.max_generated_events
@@ -259,7 +261,7 @@ function GeneratorCard({ options, onDone, onOpenBatch }: { options: IngestionOpt
     setError(null)
     setResult(null)
     try {
-      const r = await api.generate({ hours, intensity, categories: cats, ...(seed ? { seed: Number(seed) } : {}) })
+      const r = await api.generate({ hours, intensity, categories: cats, simulated_activity: activity, ...(seed ? { seed: Number(seed) } : {}) })
       setResult(r)
       onDone()
     } catch (err) {
@@ -288,6 +290,13 @@ function GeneratorCard({ options, onDone, onOpenBatch }: { options: IngestionOpt
             <Input id="gen-seed" inputMode="numeric" value={seed} onChange={(e) => setSeed(e.target.value.trim())} placeholder="random" />
           </Field>
         </div>
+        <Field label="Simulated security activity" htmlFor="gen-activity"
+          hint="Mixes undisclosed security-relevant activity into the traffic: some malicious, some benign. Nothing tells you which; that is what triage is for.">
+          <Select id="gen-activity" value={activity} onChange={(e) => setActivity(Number(e.target.value))}>
+            <option value={0}>None (background traffic only)</option>
+            {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} unlabelled activit{n === 1 ? 'y' : 'ies'}</option>)}
+          </Select>
+        </Field>
         <fieldset>
           <legend className="mb-1.5 text-xs font-medium text-fg-muted">Log sources</legend>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -318,7 +327,13 @@ function GeneratorCard({ options, onDone, onOpenBatch }: { options: IngestionOpt
                 </li>
               ))}
             </ul>
-            <Link to="/logs?origin=generated" className="mt-1 inline-block text-xs underline">View generated events</Link>
+            <p className="mt-1 text-xs">
+              Detection rules ran on the new data and raised {formatNumber(result.alerts_created)} alert(s).
+            </p>
+            <div className="mt-1 flex gap-3 text-xs">
+              <Link to="/logs?origin=generated" className="underline">View generated events</Link>
+              {result.alerts_created > 0 && <Link to="/alerts" className="underline">Open alert queue</Link>}
+            </div>
           </Callout>
         )}
       </form>

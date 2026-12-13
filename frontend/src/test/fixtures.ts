@@ -50,7 +50,7 @@ export function batch(overrides: Partial<BatchSummary> = {}): BatchSummary {
     file_size_bytes: 2048, sha256: 'a'.repeat(64), default_timezone: 'UTC', default_hostname: 'WEB-01',
     status: 'completed_with_errors', error_message: null, total_records: 3, accepted_records: 2, rejected_records: 1,
     warning_records: 0, first_event_at: '2026-12-12T08:00:00Z', last_event_at: '2026-12-12T08:05:00Z', notes: null,
-    uploaded_by_name: 'Aysel Mammadova', started_at: '2026-12-12T09:00:00Z', completed_at: '2026-12-12T09:00:01Z',
+    uploaded_by_name: 'Aysel Mammadova', started_at: '2026-12-12T09:00:00Z', completed_at: '2026-12-12T09:00:01Z', alerts_created: 0,
     ...overrides,
   }
 }

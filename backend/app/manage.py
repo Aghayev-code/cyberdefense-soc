@@ -24,6 +24,7 @@ from app.models import User
 from app.services.organization import MENTOR_PROFILE, MENTOR_USERNAME
 
 DEMO_USERNAME = "demo.analyst"
+LEAD_USERNAME = "demo.lead"
 
 
 def ensure_mentor(db: Session) -> User:
@@ -81,20 +82,52 @@ def seed_demo(db: Session, *, reset_password: bool = False, password: str | None
     return user, temp_password
 
 
+def seed_demo_lead(db: Session, *, reset_password: bool = False, password: str | None = None) -> tuple[User, str | None]:
+    """Senior analyst / shift lead demo account: tunes rules, assigns alerts, reviews escalations."""
+    settings = get_settings()
+    if settings.is_production:
+        raise RuntimeError("Refusing to create demo accounts when APP_ENV=production.")
+    user = db.scalar(select(User).where(User.username == LEAD_USERNAME))
+    temp: str | None = None
+    if user is None or reset_password:
+        temp = password or settings.demo_lead_initial_password or generate_temporary_password()
+        errors = password_policy_errors(temp)
+        if errors:
+            raise ValueError("DEMO_LEAD_INITIAL_PASSWORD violates the password policy: " + " ".join(errors))
+    if user is None:
+        user = User(username=LEAD_USERNAME, email="demo.lead@cyberdefense.lab", full_name="Demo Shift Lead",
+                    job_title="Senior SOC Analyst (Shift Lead)", role=Role.SENIOR_ANALYST.value,
+                    password_hash=hash_password(temp), must_change_password=True)
+        db.add(user)
+    elif reset_password:
+        user.password_hash = hash_password(temp)
+        user.must_change_password = True
+        user.failed_login_attempts = 0
+        user.locked_until = None
+    db.commit()
+    return user, temp
+
+
 def _cmd_seed_demo(args) -> int:
+    from app.detection.engine import sync_native_rules
+
     with SessionLocal() as db:
         try:
             user, temp = seed_demo(db, reset_password=args.reset_demo_password)
+            lead, lead_temp = seed_demo_lead(db, reset_password=args.reset_demo_password)
         except (RuntimeError, ValueError) as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
+        added = sync_native_rules(db)
     print("Mentor persona: Michael Carter (system account, cannot sign in)")
-    if temp:
-        print(f"Demo account ready -> username: {user.username}")
-        print(f"Temporary password: {temp}")
-        print("This password must be changed at first sign-in. Do not reuse it anywhere.")
-    else:
-        print(f"Demo account '{user.username}' already exists (use --reset-demo-password to reset).")
+    for account, password, role in ((user, temp, "Junior SOC Analyst"), (lead, lead_temp, "Senior SOC Analyst / Shift Lead")):
+        if password:
+            print(f"Demo account ready -> username: {account.username} ({role})")
+            print(f"Temporary password: {password}")
+        else:
+            print(f"Demo account '{account.username}' already exists (use --reset-demo-password to reset).")
+    print("Temporary passwords must be changed at first sign-in. Do not reuse them anywhere.")
+    print(f"Detection rules: {added} native rule(s) installed")
     return 0
 
 

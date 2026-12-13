@@ -120,6 +120,7 @@ export interface BatchSummary {
   uploaded_by_name: string | null
   started_at: string
   completed_at: string | null
+  alerts_created: number
 }
 
 export interface BatchDetail extends BatchSummary {
@@ -262,4 +263,101 @@ export interface WindowsEventRef {
   mitre: { id: string; name: string }[]
   az: string
   observed_count: number
+}
+
+// ---------------------------------------------------------------- Phase 3: detection
+
+export interface MitreRef {
+  id: string
+  name: string
+}
+
+export interface MitreTechnique {
+  id: string
+  name: string
+  tactics: { id: string; name: string }[]
+  description: string
+  log_evidence: string[]
+  investigation: string[]
+  az: string
+  parent: string | null
+  url: string
+}
+
+export interface RuleSummary {
+  rule_id: string
+  title: string
+  source: 'native' | 'sigma'
+  status: string
+  level: Severity
+  confidence: 'low' | 'medium' | 'high'
+  enabled: boolean
+  category: LogCategory
+  logic: string
+  threshold: number
+  timeframe: string
+  mitre: MitreRef[]
+  alert_count: number
+  open_alert_count: number
+  last_match_at: string | null
+  last_run_at: string | null
+  version: number
+}
+
+export interface RuleDetail extends RuleSummary {
+  sigma_id: string
+  description: string
+  author: string
+  logsource: Record<string, string>
+  detection: Record<string, unknown>
+  condition: string
+  aggregation: { func: 'count' | 'sum'; field: string | null; group_by: string[]; op: string }
+  timeframe_seconds: number
+  tags: string[]
+  falsepositives: string[]
+  references: string[]
+  yaml: string
+  source_yaml: string | null
+  updated_at: string
+  updated_by: string | null
+  techniques: MitreTechnique[]
+  recent_alerts: { public_id: string; title: string; severity: Severity; status: string; created_at: string; event_count: number }[]
+}
+
+export interface RulePreview {
+  title: string
+  sigma_id: string
+  level: Severity
+  status: string
+  category: LogCategory
+  logic: string
+  mitre: MitreRef[]
+  events_in_scope: number
+  events_matched: number
+  alerts_would_be_created: number
+  sample_matches: { public_id: string; timestamp: string; message: string }[]
+  normalized_yaml: string
+}
+
+export interface DetectionRunOut {
+  public_id: string
+  trigger: string
+  status: string
+  error: string | null
+  rules_evaluated: number
+  events_examined: number
+  alerts_created: number
+  details: { rule_id: string; title: string; events_examined: number; events_matched: number; alerts_created: number; alert_ids: string[] }[]
+  started_at: string
+  finished_at: string | null
+  triggered_by: string | null
+}
+
+export interface RuleUpdate {
+  enabled?: boolean
+  level?: Severity
+  confidence?: 'low' | 'medium' | 'high'
+  threshold?: number
+  timeframe_seconds?: number
+  reason: string
 }

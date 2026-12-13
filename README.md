@@ -83,7 +83,8 @@ npm run dev        # http://localhost:5173 (proxies /api to the backend on :8000
 
 | Username       | Password                                                                 |
 |----------------|--------------------------------------------------------------------------|
-| `demo.analyst` | Temporary. Set `DEMO_INITIAL_PASSWORD` in `.env` or use the random one printed by `seed-demo` |
+| `demo.analyst` | Junior SOC Analyst. Temporary password: set `DEMO_INITIAL_PASSWORD` in `.env` or use the random one printed by `seed-demo` |
+| `demo.lead` | Senior SOC Analyst / shift lead (rule tuning, Sigma import, assignment). Temporary password: `DEMO_LEAD_INITIAL_PASSWORD` or the random one printed |
 
 On first sign-in you must choose a new password, then complete onboarding.
 To reset the demo account's password: `python -m app.manage seed-demo --reset-demo-password`.
@@ -125,9 +126,44 @@ cd backend && python -m scripts.build_samples
 
 **Dashboard metrics.** Every value on the SOC Overview is calculated from the database at request time
 (no stored or hardcoded statistics); each tile's ⓘ explains its formula. Alert, investigation and
-incident metrics stay at zero / "—" until later phases create those records (detection engine: Phase 3).
+incident metrics stay at zero / "—" until those records exist.
 Event severity is a property of the single log record (most are Informational or Low; a few, such as
-1102 *audit log cleared*, are High). Alert severity, which reflects correlated evidence, arrives with Phase 3.
+1102 *audit log cleared*, are High). Alert severity reflects the rule that correlated the evidence.
+
+## Detection engine (Phase 3)
+
+Rules are Sigma-inspired YAML evaluated by a Python engine (`backend/app/detection/`) over the
+normalized events. They run automatically after every ingestion (scoped to the ingested log sources);
+seniors can also run them manually. Supported syntax: selections with `contains`, `startswith`,
+`endswith`, `re`, `all`, `cidr`, `gt/gte/lt/lte` modifiers and wildcards; `and/or/not`, parentheses,
+`1 of sel*`, `all of them`; aggregations `count()`, `count(field)` (distinct), `sum(field)` with
+`by` grouping and a `timeframe`. Matching events are grouped per entity into a sliding window that
+keeps extending while matches continue, and events already attached to an alert of the same rule are
+never re-alerted, so re-runs are idempotent.
+
+| ID | Rule | Logic | ATT&CK |
+|---|---|---|---|
+| CDS-DR-001 | Multiple Failed Login Attempts | ≥5 × 4625 per account / 10m | T1110 |
+| CDS-DR-002 | Potential Password Spraying Pattern | ≥5 distinct accounts failing from one IP / 15m | T1110.003 |
+| CDS-DR-003 | Suspicious PowerShell Activity | 4688 powershell with encoded/hidden/bypass/download arguments | T1059.001, T1027 |
+| CDS-DR-004 | Unusual Privileged Account Activity | members added to admin groups (4728/4732/4756) | T1098, T1078 |
+| CDS-DR-005 | Suspicious Outbound Network Connection | ≥5 internal→external flows to a non-standard port / 1h | T1071, T1571 |
+| CDS-DR-006 | Multiple Account Lockouts | ≥3 × 4740 / 30m | T1110, T1531 |
+| CDS-DR-007 | Unusual Web Server Requests | ≥10 probe-like requests per client / 10m | T1190, T1595 |
+| CDS-DR-008 | Unusual Data Transfer Volume | ≥200 MB outbound per host / 1h | T1041, T1048 |
+| CDS-DR-009 | Windows Security Audit Log Cleared | 1102 | T1070.001 |
+| CDS-DR-010 | SSH Brute Force Against Linux Host | ≥10 failed SSH logins per source / 10m | T1110 |
+
+Seniors tune threshold, window, severity, confidence and enablement (versioned, audited with a
+reason); alerts record the rule version that produced them. Sigma rules can be validated (read-only
+dry run against stored events) by everyone and imported by seniors.
+
+**Simulated security activity.** The generator can mix in 1–6 unlabelled activities drawn from 11
+patterns (brute force leading to compromise, password spraying, encoded PowerShell from Office, privileged
+group misuse with log clearing, C2 beaconing, data exfiltration, web probing, SSH brute force, plus
+benign admin maintenance, approved offsite backups and a stale service-account credential). The
+ground truth (expected verdict, whether escalation is required, key facts) is stored only in a backend
+table that the API never serializes; it is used later to grade investigations.
 
 ## Tests
 
@@ -142,7 +178,7 @@ cd frontend && npm test && npm run typecheck && npm run build
 |------:|-------|--------|
 | 1 | Foundation, authentication, onboarding, profile, roles, navigation | **Done** |
 | 2 | SOC dashboard, log ingestion, normalization, Log Explorer, Windows Event ID reference | **Done** |
-| 3 | Python detection engine, 8+ rules, Sigma-inspired definitions | Planned |
+| 3 | Python detection engine, 10 rules, Sigma-inspired definitions and import | **Done** |
 | 4 | Alert queue, priority model, SLA, assignment, lifecycle | Planned |
 | 5 | Investigation workspace, evidence chain of custody, playbooks, threat intel, mentor evaluation | Planned |
 | 6 | Incidents, case management, reports (PDF), shift management | Planned |

@@ -29,6 +29,7 @@ class BatchSummary(ORMModel):
     uploaded_by_name: str | None = None
     started_at: datetime
     completed_at: datetime | None
+    alerts_created: int = 0
 
 
 class IngestionErrorOut(ORMModel):
@@ -101,6 +102,8 @@ class GenerateRequest(StrictModel):
     intensity: Literal["low", "normal", "high"] = "normal"
     categories: list[LogCategory] = Field(min_length=1)
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    # Number of randomly selected, unlabeled simulated activity patterns to inject (malicious or benign look-alikes).
+    simulated_activity: int = Field(default=0, ge=0, le=6)
 
     @field_validator("categories")
     @classmethod
@@ -111,6 +114,8 @@ class GenerateRequest(StrictModel):
 class GenerateResponse(StrictModel):
     batches: list[BatchSummary]
     total_accepted: int
+    simulated_activity: int = 0
+    alerts_created: int = 0
 
 
 class SampleOut(StrictModel):

@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, dashboard, events, ingestion, onboarding, profile, system
+from app.api.routes import auth, dashboard, events, ingestion, onboarding, profile, rules, system
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 
@@ -80,7 +80,8 @@ def create_app() -> FastAPI:
             status_code=500, content={"detail": {"code": "internal_error", "message": "Internal server error."}}
         )
 
-    for router in (system.router, auth.router, profile.router, onboarding.router, ingestion.router, events.router, dashboard.router):
+    for router in (system.router, auth.router, profile.router, onboarding.router, ingestion.router, events.router, dashboard.router,
+                   rules.router):
         app.include_router(router, prefix="/api")
     return app
 

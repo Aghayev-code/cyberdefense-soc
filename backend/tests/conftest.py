@@ -107,3 +107,15 @@ def upload(client, content: bytes | str, filename: str, category: str, **form):
         content = content.encode()
     data = {"category": category, **{k: str(v) for k, v in form.items()}}
     return client.post("/api/ingestion/upload", files={"file": (filename, content)}, data=data)
+
+
+@pytest.fixture
+def lead_client(client, db):
+    """Onboarded senior analyst on its own TestClient (separate session cookie)."""
+    from app.core.time import utcnow
+
+    make_user(db, username="s.lead", password=NEW_PASSWORD, must_change=False, onboarding_completed_at=utcnow(),
+              role="senior_analyst")
+    with TestClient(app, headers=CLIENT_HEADERS) as c:
+        assert login(c, username="s.lead", password=NEW_PASSWORD).status_code == 200
+        yield c

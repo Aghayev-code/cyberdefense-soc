@@ -9,7 +9,9 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text
+from typing import Any
+
+from sqlalchemy import JSON, Column, Float, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import AlertStatus, IncidentStatus, InvestigationStatus
@@ -39,13 +41,28 @@ class Alert(Base):
     severity: Mapped[str] = mapped_column(String(16), index=True)
     status: Mapped[str] = mapped_column(String(16), default=AlertStatus.NEW.value, index=True)
     rule_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rule_db_id: Mapped[int | None] = mapped_column(ForeignKey("detection_rules.id", ondelete="SET NULL"), nullable=True, index=True)
+    rule_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    detection_run_id: Mapped[int | None] = mapped_column(ForeignKey("detection_runs.id", ondelete="SET NULL"), nullable=True)
+    confidence: Mapped[str] = mapped_column(String(8), default="medium", server_default="medium")
+    category: Mapped[str | None] = mapped_column(String(24), nullable=True)   # log source of the evidence
+    event_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    aggregate_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    group_key: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    mitre: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    entity_user: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    entity_host: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    entity_src_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    entity_dst_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     # Time of the earliest event that triggered the alert (for MTTD).
     first_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    last_event_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
     assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
-    events = relationship("Event", secondary=alert_events, back_populates="alerts")
+    events = relationship("Event", secondary=alert_events, back_populates="alerts", order_by="Event.timestamp")
+    rule = relationship("DetectionRule")
 
 
 class Investigation(Base):

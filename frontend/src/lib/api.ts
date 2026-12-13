@@ -5,6 +5,7 @@ import type {
   CurrentUser,
   DashboardData,
   DashboardRange,
+  Severity,
   EventDetail,
   EventSummary,
   Facets,
@@ -13,6 +14,12 @@ import type {
   Page,
   SampleDataset,
   WindowsEventRef,
+  DetectionRunOut,
+  MitreTechnique,
+  RuleDetail,
+  RulePreview,
+  RuleSummary,
+  RuleUpdate,
   OnboardingState,
   OrganizationInfo,
   ProfileSetup,
@@ -120,8 +127,20 @@ export const api = {
   samples: () => request<SampleDataset[]>('/ingestion/samples'),
   loadSample: (key: string) => request<BatchSummary>(`/ingestion/samples/${encodeURIComponent(key)}/load`, { method: 'POST' }),
   sampleDownloadUrl: (key: string) => `/api/ingestion/samples/${encodeURIComponent(key)}/download`,
-  generate: (body: { hours: number; intensity: 'low' | 'normal' | 'high'; categories: LogCategory[]; seed?: number }) =>
-    request<{ batches: BatchSummary[]; total_accepted: number }>('/ingestion/generate', { method: 'POST', body }),
+  generate: (body: { hours: number; intensity: 'low' | 'normal' | 'high'; categories: LogCategory[]; seed?: number; simulated_activity?: number }) =>
+    request<{ batches: BatchSummary[]; total_accepted: number; simulated_activity: number; alerts_created: number }>('/ingestion/generate', { method: 'POST', body }),
+
+  rules: () => request<RuleSummary[]>('/rules'),
+  rule: (id: string) => request<RuleDetail>(`/rules/${encodeURIComponent(id)}`),
+  updateRule: (id: string, body: RuleUpdate) => request<RuleDetail>(`/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+  deleteRule: (id: string) => request<{ message: string }>(`/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  ruleExportUrl: (id: string) => `/api/rules/${encodeURIComponent(id)}/export`,
+  validateRule: (yaml: string) => request<RulePreview>('/rules/validate', { method: 'POST', body: { yaml } }),
+  importRule: (yaml: string, enabled: boolean) => request<RuleDetail>('/rules/import', { method: 'POST', body: { yaml, enabled } }),
+  runDetection: (rule_ids?: string[]) => request<DetectionRunOut>('/detection/run', { method: 'POST', body: rule_ids ? { rule_ids } : {} }),
+  detectionRuns: (page = 1) => request<Page<DetectionRunOut>>(`/detection/runs?page=${page}&page_size=20`),
+  mitreTechniques: () =>
+    request<{ tactics: { id: string; name: string }[]; techniques: (MitreTechnique & { rules: { rule_id: string; title: string; enabled: boolean }[]; alert_count: number; recent_alerts: { public_id: string; title: string; severity: Severity; status: string; created_at: string }[] })[] }>('/mitre/techniques'),
 
   windowsEventReference: () =>
     request<{ disclaimer: { en: string; az: string }; events: WindowsEventRef[] }>('/reference/windows-events'),

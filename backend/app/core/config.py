@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     demo_initial_password: str | None = None
+    demo_lead_initial_password: str | None = None
 
     # Log ingestion limits
     max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=200 * 1024 * 1024)
