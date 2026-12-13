@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import Field
+from pydantic import Field, StrictBool
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -15,6 +15,7 @@ from app.core.permissions import Permission, has_permission
 from app.core.time import utcnow
 from app.db.session import get_db
 from app.detection import mitre
+from app.investigation import correlation as corr
 from app.investigation import intel, playbooks
 from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ScenarioRun, ThreatIndicator, User
 from app.simulation.scenarios import BY_KEY as SCENARIO_BY_KEY
@@ -36,6 +37,7 @@ class Act:
     SUBMIT = "investigation.submit"
     REVIEW = "investigation.review"
     UPDATE = "investigation.update"
+    CORRELATION_JUDGE = "investigation.correlation_judge"
     INTEL_ADD = "intel.add"
     INTEL_UPDATE = "intel.update"
 
@@ -107,6 +109,7 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
     for r in svc.timeline(db, inv):
         if r["kind"] == "event":
             tl.append({"kind": "event", "at": r["at"], "in_alert": r["in_alert"], "evidence_id": r["evidence_id"],
+                       "correlated": r["correlated"], "group": corr.activity_group(r["event"].event_type),
                        "event": EventSummary.model_validate(r["event"]).model_dump()})
         else:
             tl.append({"kind": r["kind"], "at": r["at"]})
@@ -118,6 +121,7 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "checklist": inv.checklist or {},
         "notes": inv.notes or "", "notes_updated_at": inv.notes_updated_at,
         "mitre_selected": list(inv.mitre_selected or []),
+        "correlation_judgements": dict(inv.correlation_judgements or {}),
         "mitre_catalog": [{"id": t.id, "name": t.name, "tactics": [mitre.TACTIC_NAME[x] for x in t.tactics]}
                           for t in sorted(mitre.TECHNIQUES.values(), key=lambda t: t.id)],
         "evidence": [_evidence_out(e) for e in inv.evidence],
@@ -226,6 +230,64 @@ def correlation(public_id: str, field: Literal["username", "hostname", "source_i
                    for e in r["events"]]
     r.pop("in_alert")
     return r
+
+
+@router.get("/investigations/{public_id}/correlation/related")
+def correlation_related(public_id: str, minutes: int = Query(120, ge=5, le=1440),
+                        user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Events sharing an entity with the alert, each with the criteria that link it, a score and a confidence."""
+    inv = _load(db, public_id, user)
+    r = corr.related(db, inv.alert, minutes)
+    collected = {e.event_id: e.public_id for e in inv.evidence if e.event_id and not e.retracted_at}
+    judged = inv.correlation_judgements or {}
+    items = [{"event": EventSummary.model_validate(x["event"]).model_dump(), "group": corr.activity_group(x["event"].event_type),
+              "score": x["score"], "confidence": x["confidence"], "criteria": x["criteria"],
+              "evidence_id": collected.get(x["event"].id), "judgement": judged.get(x["event"].public_id)} for x in r["items"]]
+    return {"window_start": r["window_start"], "window_end": r["window_end"], "anchor_count": r["anchor_count"],
+            "total": r["total"], "weights": corr.WEIGHTS, "time_points": [{"within_minutes": m, "points": p} for m, p in corr.TIME_POINTS],
+            "thresholds": {"high": corr.HIGH, "medium": corr.MEDIUM}, "items": items}
+
+
+@router.get("/investigations/{public_id}/correlation/explain")
+def correlation_explain(public_id: str, a: str = Query(min_length=3, max_length=20), b: str = Query(min_length=3, max_length=20),
+                        user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Why event b is, or is not, correlated with event a: every criterion, matched or not."""
+    _load(db, public_id, user)
+    ea = db.scalar(select(Event).where(Event.public_id == a))
+    eb = db.scalar(select(Event).where(Event.public_id == b))
+    if ea is None or eb is None:
+        raise api_error(404, "not_found", "Event not found.")
+    if ea.id == eb.id:
+        raise api_error(422, "same_event", "Choose two different events.")
+    return {"a": EventSummary.model_validate(ea).model_dump(), "b": EventSummary.model_validate(eb).model_dump(), **corr.explain_pair(ea, eb)}
+
+
+class JudgementBody(StrictModel):
+    meaningful: StrictBool | None
+    note: str = Field("", max_length=500)
+
+
+@router.put("/investigations/{public_id}/correlation/judgements/{event_id}")
+def correlation_judge(public_id: str, event_id: str, body: JudgementBody, request: Request,
+                      user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Record whether the analyst considers a correlated event meaningful (null clears the judgement)."""
+    inv = _load(db, public_id, user, write=True)
+    if inv.status != InvestigationStatus.OPEN:
+        raise api_error(409, "investigation_closed", "This investigation has been submitted and can no longer be changed.")
+    if db.scalar(select(Event.id).where(Event.public_id == event_id)) is None:
+        raise api_error(404, "not_found", "Event not found.")
+    judged = dict(inv.correlation_judgements or {})
+    if body.meaningful is None:
+        judged.pop(event_id, None)
+    else:
+        if event_id not in judged and len(judged) >= 300:
+            raise api_error(422, "too_many_judgements", "Too many judged events in one investigation.")
+        judged[event_id] = {"meaningful": body.meaningful, "note": body.note.strip(), "at": utcnow().isoformat()}
+    inv.correlation_judgements = judged
+    audit.record(db, action=Act.CORRELATION_JUDGE, outcome="success", request=request, actor=user, target_type="investigation",
+                 target_id=inv.public_id, details={"event": event_id, "meaningful": body.meaningful})
+    db.commit()
+    return {"correlation_judgements": judged}
 
 
 @router.get("/investigations/{public_id}/intel")

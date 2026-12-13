@@ -1,7 +1,6 @@
 import { Check, Plus, Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { api } from '../../lib/api'
-import { cn } from '../../lib/cn'
 import { formatDateTime, formatNumber, formatTimestamp } from '../../lib/format'
 import type { CorrelationResult, EventSummary, InvestigationWorkspace } from '../../lib/types'
 import { StatusText } from '../soc/badges'
@@ -10,7 +9,7 @@ import { Callout } from '../ui/Callout'
 import { Input, Select } from '../ui/Field'
 import { Panel, type CollectRequest } from './shared'
 
-interface Ctx {
+export interface Ctx {
   ws: InvestigationWorkspace
   timeZone: string
   onUpdate: (ws: InvestigationWorkspace) => void
@@ -18,11 +17,11 @@ interface Ctx {
   onOpenEvent: (id: string) => void
 }
 
-function collectedMap(ws: InvestigationWorkspace): Map<string, string> {
+export function collectedMap(ws: InvestigationWorkspace): Map<string, string> {
   return new Map(ws.evidence.filter((e) => e.evidence_type === 'log_event' && !e.retracted_at && e.source_ref).map((e) => [e.source_ref!, e.public_id]))
 }
 
-function EventTable({ events, ctx, collected, marker }: {
+export function EventTable({ events, ctx, collected, marker }: {
   events: (EventSummary & { in_alert?: boolean })[]
   ctx: Ctx
   collected: Map<string, string>
@@ -95,34 +94,6 @@ export function RelatedEventsPanel(ctx: Ctx) {
   )
 }
 
-const MARK_LABEL = { alert_raised: 'Alert raised', investigation_opened: 'Investigation opened', submitted: 'Investigation submitted' }
-
-export function TimelinePanel(ctx: Ctx) {
-  const entries = ctx.ws.timeline
-  return (
-    <Panel id="timeline" n={3} title="Timeline" description="The alert's events and every event you collected, in the order they happened.">
-      <ol className="relative max-h-[460px] space-y-2 overflow-auto border-l border-line pl-4">
-        {entries.map((t, i) => t.kind === 'event' ? (
-          <li key={i} className="text-xs">
-            <span className={cn('absolute -left-[5px] mt-1 size-2.5 rounded-full border', t.evidence_id ? 'border-emerald-400 bg-emerald-900' : 'border-line-strong bg-surface-3')} aria-hidden />
-            <span className="font-mono text-fg-muted">{formatTimestamp(t.at, ctx.timeZone)}</span>{' '}
-            <span className="font-mono">{t.event.event_code ?? ''}</span> {t.event.action}
-            {t.event.username && <> · <span className="font-mono">{t.event.username}</span></>}
-            {t.event.hostname && <> · <span className="font-mono">{t.event.hostname}</span></>}
-            {t.event.destination_ip && <> · → <span className="font-mono">{t.event.destination_ip}{t.event.destination_port ? ':' + t.event.destination_port : ''}</span></>}
-            <span className="ml-2 text-fg-subtle">{t.in_alert ? 'alert' : 'pivot'}{t.evidence_id ? ` · ${t.evidence_id}` : ''}</span>
-          </li>
-        ) : (
-          <li key={i} className="text-xs text-accent">
-            <span className="absolute -left-[5px] mt-1 size-2.5 rounded-full border border-accent bg-accent-soft" aria-hidden />
-            <span className="font-mono">{formatDateTime(t.at, ctx.timeZone)}</span> · {MARK_LABEL[t.kind]}
-          </li>
-        ))}
-      </ol>
-    </Panel>
-  )
-}
-
 const FIELDS: { value: string; label: string }[] = [
   { value: 'username', label: 'User' },
   { value: 'hostname', label: 'Host' },
@@ -131,7 +102,8 @@ const FIELDS: { value: string; label: string }[] = [
   { value: 'destination_ip', label: 'Destination IP' },
 ]
 
-export function CorrelationPanel(ctx: Ctx) {
+/** Free pivot search on one field (kept from the original correlation panel). */
+export function ManualPivot(ctx: Ctx) {
   const a = ctx.ws.alert_detail
   const pivots = [
     a.entity_user && { field: 'username', value: a.entity_user, label: `User ${a.entity_user}` },
@@ -161,8 +133,9 @@ export function CorrelationPanel(ctx: Ctx) {
   const submit = (e: FormEvent) => { e.preventDefault(); void run() }
 
   return (
-    <Panel id="correlation" n={7} title="Event Correlation"
-      description="Pivot on the alert's entities to find related activity around the alert time: what happened before and after.">
+    <section aria-labelledby="pivot-h">
+      <h4 id="pivot-h" className="text-xs font-semibold">Manual pivot search</h4>
+      <p className="mb-2 mt-0.5 text-xs text-fg-muted">Search every event for one user, host or IP around the alert time: what happened before and after.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {pivots.map((p) => (
           <button key={p.label} type="button" onClick={() => { setField(p.field); setValue(p.value); void run(p.field, p.value) }}
@@ -196,6 +169,6 @@ export function CorrelationPanel(ctx: Ctx) {
           {result.events.length > 0 && <EventTable events={result.events} ctx={ctx} collected={collectedMap(ctx.ws)} marker />}
         </div>
       )}
-    </Panel>
+    </section>
   )
 }

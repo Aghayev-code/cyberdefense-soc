@@ -23,7 +23,10 @@ import type {
   AnalystRef,
   Priority,
   SlaPolicyOut,
+  CorrelationJudgement,
   CorrelationResult,
+  PairExplanation,
+  RelatedResult,
   IntelIndicator,
   AlertRef,
   CaseDetail,
@@ -191,6 +194,13 @@ export const api = {
     request<{ notes_updated_at: string | null; checklist: InvestigationWorkspace['checklist']; mitre_selected: string[] }>(`/investigations/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
   correlate: (id: string, field: string, value: string, minutes: number) =>
     request<CorrelationResult>(`/investigations/${encodeURIComponent(id)}/correlation?field=${field}&value=${encodeURIComponent(value)}&minutes=${minutes}`),
+  correlationRelated: (id: string, minutes: number) =>
+    request<RelatedResult>(`/investigations/${encodeURIComponent(id)}/correlation/related?minutes=${minutes}`),
+  correlationExplain: (id: string, a: string, b: string) =>
+    request<PairExplanation>(`/investigations/${encodeURIComponent(id)}/correlation/explain?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  judgeCorrelation: (id: string, eventId: string, meaningful: boolean | null, note = '') =>
+    request<{ correlation_judgements: Record<string, CorrelationJudgement> }>(
+      `/investigations/${encodeURIComponent(id)}/correlation/judgements/${encodeURIComponent(eventId)}`, { method: 'PUT', body: { meaningful, note } }),
   investigationIntel: (id: string, value: string) => request<IntelLookup>(`/investigations/${encodeURIComponent(id)}/intel?value=${encodeURIComponent(value)}`),
   addEventEvidence: (id: string, body: { event_id: string; description: string; related_finding?: string }) =>
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/evidence/event`, { method: 'POST', body }),

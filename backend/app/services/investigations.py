@@ -148,7 +148,8 @@ def correlate(db: Session, alert: Alert, field: str, value: str, minutes: int) -
 
 
 def timeline(db: Session, inv: Investigation) -> list[dict[str, Any]]:
-    """Alert events plus every collected log event, ordered by event time; analyst actions by their own time."""
+    """Alert events, collected log events and correlated events the analyst marked meaningful, ordered by event
+    time; analyst actions by their own time."""
     items: dict[int, dict[str, Any]] = {}
     for e in db.scalars(select(Event).join(alert_events, alert_events.c.event_id == Event.id)
                         .where(alert_events.c.alert_id == inv.alert_id).order_by(Event.timestamp).limit(300)):
@@ -158,6 +159,12 @@ def timeline(db: Session, inv: Investigation) -> list[dict[str, Any]]:
             e = db.get(Event, ev.event_id)
             row = items.setdefault(e.id, {"kind": "event", "at": e.timestamp, "event": e, "in_alert": False, "evidence_id": None})
             row["evidence_id"] = ev.public_id
+    meaningful = [k for k, v in (inv.correlation_judgements or {}).items() if v.get("meaningful") is True]
+    if meaningful:
+        for e in db.scalars(select(Event).where(Event.public_id.in_(meaningful[:300]))):
+            items.setdefault(e.id, {"kind": "event", "at": e.timestamp, "event": e, "in_alert": False, "evidence_id": None})
+    for row in items.values():
+        row["correlated"] = row["event"].public_id in meaningful
     out = sorted(items.values(), key=lambda r: r["at"])
     marks = [{"kind": "alert_raised", "at": inv.alert.created_at},
              {"kind": "investigation_opened", "at": inv.opened_at}]

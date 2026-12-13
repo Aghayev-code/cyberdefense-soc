@@ -595,8 +595,10 @@ export interface EndpointInfo {
   intel?: { matches: IntelIndicator[]; summary: string; sightings: IntelLookup['sightings'] }
 }
 
+export type ActivityGroup = 'authentication' | 'process' | 'network' | 'account' | 'system'
+
 export type TimelineEntry =
-  | { kind: 'event'; at: string; in_alert: boolean; evidence_id: string | null; event: EventSummary }
+  | { kind: 'event'; at: string; in_alert: boolean; evidence_id: string | null; correlated: boolean; group: ActivityGroup; event: EventSummary }
   | { kind: 'alert_raised' | 'investigation_opened' | 'submitted'; at: string }
 
 export interface Bilingual {
@@ -652,6 +654,7 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   notes: string
   notes_updated_at: string | null
   mitre_selected: string[]
+  correlation_judgements: Record<string, CorrelationJudgement>
   mitre_catalog: { id: string; name: string; tactics: string[] }[]
   evidence: EvidenceRecord[]
   timeline: TimelineEntry[]
@@ -663,6 +666,49 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   review: { note: string; at: string; by: UserRef | null } | null
   incident?: { public_id: string; status: string; severity: Severity } | null
   scenario?: { key: string; title: string; difficulty: Difficulty; run_id: string; tasks: string[] } | null
+}
+
+export interface CorrelationJudgement { meaningful: boolean; note: string; at: string }
+
+export type CorrelationConfidence = 'none' | 'low' | 'medium' | 'high'
+
+export interface CorrelationCriterion {
+  key: 'same_user' | 'same_host' | 'related_ip' | 'related_process' | 'shared_indicator' | 'time_proximity' | 'relevant_event_type'
+  label: string
+  matched: boolean
+  detail: string
+  points: number
+}
+
+export interface RelatedEvent {
+  event: EventSummary
+  group: ActivityGroup
+  score: number
+  confidence: CorrelationConfidence
+  criteria: CorrelationCriterion[]
+  evidence_id: string | null
+  judgement: CorrelationJudgement | null
+}
+
+export interface RelatedResult {
+  window_start: string
+  window_end: string
+  anchor_count: number
+  total: number
+  weights: Record<string, number>
+  time_points: { within_minutes: number; points: number }[]
+  thresholds: { high: number; medium: number }
+  items: RelatedEvent[]
+}
+
+export interface PairExplanation {
+  a: EventSummary
+  b: EventSummary
+  criteria: CorrelationCriterion[]
+  score: number
+  confidence: CorrelationConfidence
+  correlated: boolean
+  summary: string
 }
 
 export interface CorrelationResult {

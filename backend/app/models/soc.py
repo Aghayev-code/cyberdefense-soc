@@ -115,6 +115,8 @@ class Investigation(Base):
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     notes_updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     mitre_selected: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    # Analyst's judgement of automatically correlated events: {event public id: {"meaningful": bool, "note": str, "at": iso}}.
+    correlation_judgements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     # ---- submission
     verdict: Mapped[str | None] = mapped_column(String(24), nullable=True)
     justification: Mapped[str | None] = mapped_column(Text, nullable=True)

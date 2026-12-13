@@ -29,7 +29,7 @@ function ws(o: Partial<InvestigationWorkspace> = {}): InvestigationWorkspace {
     verdict: null, score_total: null, outcome: null, evidence_count: 0, duration_seconds: null, can_edit: true, alert_detail: ALERT,
     playbook: { key: 'PB-01', name: 'Failed Logins', triggers: ['CDS-DR-001'], trigger_text: 'failed logons', objective: 'Decide whether the logons are an attack.',
       checks: [{ id: 'pb1-source', text: 'Identify the source', hint: 'internal or external?' }], logs: [], evidence: [], escalation_criteria: [], outcomes: {}, documentation: [], mitre: [], az_summary: 'Mənbəni yoxla.' },
-    checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], mitre_catalog: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }],
+    checklist: {}, notes: '', notes_updated_at: null, mitre_selected: [], correlation_judgements: {}, mitre_catalog: [{ id: 'T1110', name: 'Brute Force', tactics: ['Credential Access'] }],
     evidence: [], timeline: [], source_info: { ip: '203.0.113.7', hostname: null, internal: false, asset: null, intel: { matches: [], summary: 'No reputation data.', sightings: { events: 0, first_seen: null, last_seen: null, hosts: [] } } },
     destination_info: null, host_info: null, submission: null, evaluation: null, review: null, ...o,
   }

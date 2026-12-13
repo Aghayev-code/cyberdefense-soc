@@ -295,11 +295,11 @@ export function guideFor(pathname: string): PageGuide | null {
 export const PANEL_GUIDES: Record<string, string> = {
   overview: 'Alertin "pasportu": hansı qayda işləyib, nə vaxt, hansı istifadəçi və kompüter. Əvvəlcə bunu oxuyun və "qayda nəyi tutub?" sualına cavab verin.',
   'related-events': 'Alerti yaradan loglar. Hər sətrə baxın: nə baş verib, uğurlu olubmu, nə vaxt? Vacib sətri sübut kimi əlavə edin.',
-  timeline: 'Hadisələrin vaxt ardıcıllığı. Sual: əvvəl nə oldu, sonra nə oldu? Məsələn, çoxlu uğursuz girişdən sonra uğurlu giriş gəlibmi?',
+  timeline: 'Hadisələrin vaxt ardıcıllığı. Sual: əvvəl nə oldu, sonra nə oldu? Rəngli nöqtələr hadisənin növünü göstərir (giriş, proses, şəbəkə, hesab). Filtrlərlə yalnız bir istifadəçiyə və ya hosta baxa bilərsiniz. Sarı xətt uzun fasiləni göstərir. Sətrə klikləsəniz detallar açılır.',
   source: 'Fəaliyyətin haradan gəldiyi. IP daxilidir (10.x, 192.168.x) yoxsa xarici? Xarici IP-ni threat intelligence-də yoxlayın.',
   destination: 'Fəaliyyətin hara yönəldiyi: hansı server və ya xarici ünvan. Qeyri-adi port və ya ünvan diqqət tələb edir.',
   'user-host': 'İstifadəçi və kompüter haqqında məlumat. Hesab admindirmi? Kompüter kimə aiddir, nə qədər vacibdir? Bu, qərarınızı dəyişə bilər.',
-  correlation: 'Eyni istifadəçi, IP və ya kompüterlə bağlı başqa hadisələri axtarın. Hücum çox vaxt bir neçə addımdan ibarət olur.',
+  correlation: '"Find related events" alertlə eyni istifadəçi, host, IP, proses və ya indikatoru olan hadisələri tapır. Bal əlaqənin nə qədər güclü olduğunu göstərir, hücum olub-olmadığını yox. "Why?" ilə səbəbinə baxın və hər hadisə üçün özünüz qərar verin: Meaningful (vacibdir) və ya Not meaningful. Vacib saydıqlarınız Timeline-a düşür.',
   mitre: 'Qayda bəzi hücum texnikalarını təklif edir. Siz yalnız sübutlarınızın həqiqətən dəstəklədiyi texnikaları seçin. Hücum yoxdursa, boş saxlamaq da düzgün ola bilər.',
   evidence: 'Qərarınız üçün vacib olan hər faktı burada sübut kimi saxlayın. Sübutsuz qərar zəif sayılır: mentor bunu yoxlayır.',
   notes: 'Playbook yoxlama siyahısı və qeydləriniz. Hər addımı yoxladıqca işarələyin, düşüncələrinizi qeyd edin.',
