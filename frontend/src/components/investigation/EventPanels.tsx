@@ -87,7 +87,7 @@ export function EventTable({ events, ctx, collected, marker }: {
 export function RelatedEventsPanel(ctx: Ctx) {
   const a = ctx.ws.alert_detail
   return (
-    <Panel id="related-events" n={2} title="Related Events"
+    <Panel id="related-events" n={3} title="Related Events"
       description={`${formatNumber(a.events_total)} event(s) matched ${a.rule_id ?? 'the rule'}${a.events_total > a.events.length ? `; first ${a.events.length} shown` : ''}. Click a time to read the raw log.`}>
       <EventTable events={a.events} ctx={ctx} collected={collectedMap(ctx.ws)} />
     </Panel>

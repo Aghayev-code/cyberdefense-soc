@@ -75,7 +75,7 @@ export function TimelinePanel(ctx: Ctx) {
   const toggle = (id: string) => setOpen((o) => (o === id ? null : id))
 
   return (
-    <Panel id="timeline" n={3} title="Timeline"
+    <Panel id="timeline" n={4} title="Timeline"
       description="The alert's events, the events you collected and the correlated events you marked meaningful, in the order they happened.">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex rounded-md border border-line-strong p-0.5 text-xs" role="group" aria-label="Timeline view">

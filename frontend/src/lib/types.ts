@@ -678,6 +678,7 @@ export interface InvestigationWorkspace extends InvestigationSummary {
   mitre_selected: string[]
   correlation_judgements: Record<string, CorrelationJudgement>
   findings: Finding[]
+  decisions: DecisionPoint[]
   mitre_catalog: { id: string; name: string; tactics: string[] }[]
   evidence: EvidenceRecord[]
   timeline: TimelineEntry[]
@@ -1079,4 +1080,23 @@ export interface Performance {
   scenarios: { total: number; completed: number; attempts: number }
   ledger: { source_type: 'investigation' | 'report' | 'learning'; source_ref: string; points: number; reason: string; occurred_at: string }[]
   rules: string[]
+}
+
+export type DecisionAssessment = 'appropriate' | 'partly_appropriate' | 'not_appropriate'
+
+export interface DecisionPoint {
+  id: string
+  stage: 'first_step' | 'scope' | 'before_deciding'
+  stage_label: string
+  prompt: string
+  options: { id: string; text: string }[]
+  hint: string | null
+  hint_used: boolean
+  answer: {
+    choice: string
+    points: number
+    max: number
+    at: string
+    feedback: { assessment: DecisionAssessment; why: string; consequence: string; evidence: string; missing: string; next_step: string }
+  } | null
 }

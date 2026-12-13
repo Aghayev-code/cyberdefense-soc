@@ -107,11 +107,11 @@ function Endpoint({ info, ctx }: { info: EndpointInfo | null; ctx: Ctx }) {
 }
 
 export function SourcePanel(ctx: Ctx) {
-  return <Panel id="source" n={4} title="Source Information" description="Where the activity came from: network location, inventory and reputation."><Endpoint info={ctx.ws.source_info} ctx={ctx} /></Panel>
+  return <Panel id="source" n={5} title="Source Information" description="Where the activity came from: network location, inventory and reputation."><Endpoint info={ctx.ws.source_info} ctx={ctx} /></Panel>
 }
 
 export function DestinationPanel(ctx: Ctx) {
-  return <Panel id="destination" n={5} title="Destination Information" description="What the activity was directed at."><Endpoint info={ctx.ws.destination_info} ctx={ctx} /></Panel>
+  return <Panel id="destination" n={6} title="Destination Information" description="What the activity was directed at."><Endpoint info={ctx.ws.destination_info} ctx={ctx} /></Panel>
 }
 
 export function UserHostPanel(ctx: Ctx) {
@@ -120,7 +120,7 @@ export function UserHostPanel(ctx: Ctx) {
   const idRefs = collectedRefs(ctx.ws, 'identity_context')
   const assetRefs = collectedRefs(ctx.ws, 'asset_context')
   return (
-    <Panel id="user-host" n={6} title="User / Host Context" description="Who the account belongs to and how important the affected host is to the business.">
+    <Panel id="user-host" n={7} title="User / Host Context" description="Who the account belongs to and how important the affected host is to the business.">
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-md border border-line p-3">
           <div className="mb-1.5 flex items-center justify-between">
@@ -191,7 +191,7 @@ export function MitrePanel({ ws, onSaved }: { ws: InvestigationWorkspace; onSave
   const q = filter.trim().toLowerCase()
   const catalog = ws.mitre_catalog.filter((t) => !q || t.id.toLowerCase().includes(q) || t.name.toLowerCase().includes(q))
   return (
-    <Panel id="mitre" n={8} title="MITRE ATT&CK Mapping"
+    <Panel id="mitre" n={9} title="MITRE ATT&CK Mapping"
       description="The rule suggests techniques; select the ones your evidence actually supports. For a benign or false positive, leave it empty or keep only what was observed.">
       {ws.alert_detail.techniques.length > 0 && (
         <div className="mb-3 text-xs text-fg-muted">Rule mapping: {ws.alert_detail.techniques.map((t) => <span key={t.id} className="mr-2 font-mono text-fg">{t.id} {t.name}</span>)}</div>

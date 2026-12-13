@@ -109,7 +109,7 @@ export function CorrelationPanel(ctx: Ctx) {
   const judgedCount = (result?.items ?? []).filter((x) => x.judgement).length
 
   return (
-    <Panel id="correlation" n={7} title="Event Correlation"
+    <Panel id="correlation" n={8} title="Event Correlation"
       description="Find events that share a user, host, IP address, process or indicator with the alert, see why they are linked, and decide whether each link matters.">
       <div className="space-y-6">
         <section aria-labelledby="auto-h">

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { PriorityBadge, AlertStatusBadge } from '../components/alerts/AlertBadges'
 import { MitrePanel, DestinationPanel, SourcePanel, UserHostPanel } from '../components/investigation/ContextPanels'
 import { CorrelationPanel } from '../components/investigation/CorrelationPanel'
+import { DecisionPanel } from '../components/investigation/DecisionPanel'
 import { RelatedEventsPanel } from '../components/investigation/EventPanels'
 import { TimelinePanel } from '../components/investigation/TimelinePanel'
 import { EvaluationView } from '../components/investigation/EvaluationView'
@@ -20,7 +21,7 @@ import { formatDateTime, formatNumber, timeAgo } from '../lib/format'
 import type { InvestigationWorkspace } from '../lib/types'
 
 const SECTIONS: [string, string][] = [
-  ['overview', 'Alert Overview'], ['related-events', 'Related Events'], ['timeline', 'Timeline'], ['source', 'Source'],
+  ['overview', 'Alert Overview'], ['decisions', 'Decision Points'], ['related-events', 'Related Events'], ['timeline', 'Timeline'], ['source', 'Source'],
   ['destination', 'Destination'], ['user-host', 'User / Host'], ['correlation', 'Correlation'], ['mitre', 'MITRE ATT&CK'],
   ['evidence', 'Evidence'], ['notes', 'Notes & Checklist'], ['verdict', 'Verdict'],
 ]
@@ -107,6 +108,7 @@ export function InvestigationWorkspacePage() {
                 az={ws.playbook.az_summary} en={`${ws.playbook.objective} Work through the checklist in panel 10 and collect evidence for every fact your verdict depends on.`} />
             )}
           </Panel>
+          <DecisionPanel ws={ws} onChange={(decisions) => patch({ decisions })} />
           <RelatedEventsPanel {...ctx} />
           <TimelinePanel {...ctx} />
           <div className="grid gap-5 lg:grid-cols-2">

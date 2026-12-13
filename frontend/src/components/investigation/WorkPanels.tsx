@@ -124,7 +124,7 @@ export function EvidencePanel({ ws, timeZone, onUpdate, requestCollect }: { ws: 
   }
 
   return (
-    <Panel id="evidence" n={9} title="Evidence Collection"
+    <Panel id="evidence" n={10} title="Evidence Collection"
       description={`${active} item(s) in evidence. Each item is hashed (SHA-256) at collection; retracting removes it from the case but keeps it in the record with your reason. Classify each item's relevance and link it to the findings it supports.`}>
       <FindingsManager ws={ws} onUpdate={onUpdate} />
       {ws.evidence.length === 0
@@ -217,7 +217,7 @@ export function NotesPanel({ ws, timeZone, onSaved }: { ws: InvestigationWorkspa
   const pb = ws.playbook
   const done = pb ? pb.checks.filter((c) => ws.checklist[c.id]?.done).length : 0
   return (
-    <Panel id="notes" n={10} title="Investigation Notes" description="Working notes are saved automatically. The playbook checklist records which steps you completed.">
+    <Panel id="notes" n={11} title="Investigation Notes" description="Working notes are saved automatically. The playbook checklist records which steps you completed.">
       <div className="grid gap-4 lg:grid-cols-[1fr_minmax(0,420px)]">
         <div>
           <textarea aria-label="Investigation notes" rows={12} className={cn(textarea, 'font-mono text-xs')} value={notes} disabled={!ws.can_edit}
@@ -263,7 +263,7 @@ export function VerdictPanel({ ws, onSubmitted }: { ws: InvestigationWorkspace; 
   if (ws.submission) {
     const s = ws.submission
     return (
-      <Panel id="verdict" n={11} title="Final Verdict & Escalation" description="Submitted; the decision is locked.">
+      <Panel id="verdict" n={12} title="Final Verdict & Escalation" description="Submitted; the decision is locked.">
         <dl className="space-y-2 text-sm">
           <div><dt className="text-xs text-fg-subtle">Verdict</dt><dd className="font-medium">{VERDICT_LABEL[s.verdict]}</dd></div>
           <div><dt className="text-xs text-fg-subtle">Escalation</dt><dd>{s.escalate ? `Escalated to Tier 2: ${s.escalation_reason}` : 'Not escalated'}</dd></div>
@@ -274,7 +274,7 @@ export function VerdictPanel({ ws, onSubmitted }: { ws: InvestigationWorkspace; 
     )
   }
   if (!ws.can_edit) {
-    return <Panel id="verdict" n={11} title="Final Verdict & Escalation"><p className="text-xs text-fg-muted">The assigned analyst has not submitted yet.</p></Panel>
+    return <Panel id="verdict" n={12} title="Final Verdict & Escalation"><p className="text-xs text-fg-muted">The assigned analyst has not submitted yet.</p></Panel>
   }
 
   const active = ws.evidence.filter((e) => !e.retracted_at).length
@@ -298,7 +298,7 @@ export function VerdictPanel({ ws, onSubmitted }: { ws: InvestigationWorkspace; 
   }
 
   return (
-    <Panel id="verdict" n={11} title="Final Verdict & Escalation" description="Your conclusion is graded only after you submit. It cannot be changed afterwards.">
+    <Panel id="verdict" n={12} title="Final Verdict & Escalation" description="Your conclusion is graded only after you submit. It cannot be changed afterwards.">
       <fieldset>
         <legend className="mb-2 text-xs font-medium">Verdict</legend>
         <div className="grid gap-2 md:grid-cols-2">

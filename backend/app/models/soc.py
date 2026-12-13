@@ -119,6 +119,7 @@ class Investigation(Base):
     # Analyst's judgement of automatically correlated events: {event public id: {"meaningful": bool, "note": str, "at": iso}}.
     correlation_judgements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     findings: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, server_default="[]")
+    decisions: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     # ---- submission
     verdict: Mapped[str | None] = mapped_column(String(24), nullable=True)
     justification: Mapped[str | None] = mapped_column(Text, nullable=True)

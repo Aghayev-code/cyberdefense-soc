@@ -8,6 +8,7 @@ import type {
   Severity,
   EventDetail,
   EventSummary,
+  DecisionPoint,
   EvidenceAnnotation,
   Facets,
   IngestionOptions,
@@ -221,6 +222,10 @@ export const api = {
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/findings/${encodeURIComponent(fid)}`, { method: 'PATCH', body: { text } }),
   deleteFinding: (id: string, fid: string) =>
     request<InvestigationWorkspace>(`/investigations/${encodeURIComponent(id)}/findings/${encodeURIComponent(fid)}`, { method: 'DELETE' }),
+  answerDecision: (id: string, did: string, option: string) =>
+    request<{ decisions: DecisionPoint[] }>(`/investigations/${encodeURIComponent(id)}/decisions/${encodeURIComponent(did)}`, { method: 'POST', body: { option } }),
+  decisionHint: (id: string, did: string) =>
+    request<{ decisions: DecisionPoint[] }>(`/investigations/${encodeURIComponent(id)}/decisions/${encodeURIComponent(did)}/hint`, { method: 'POST' }),
   verifyEvidence: (id: string, evd: string) =>
     request<{ evidence_id: string; intact: boolean; sha256: string }>(`/investigations/${encodeURIComponent(id)}/evidence/${evd}/verify`, { method: 'POST' }),
   submitInvestigation: (id: string, body: { verdict: Verdict; justification: string; escalate: boolean; escalation_reason?: string | null }) =>

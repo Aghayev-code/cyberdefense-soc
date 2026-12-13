@@ -16,6 +16,7 @@ from app.core.time import utcnow
 from app.db.session import get_db
 from app.detection import mitre
 from app.investigation import correlation as corr
+from app.investigation import decisions as dec
 from app.investigation import intel, playbooks
 from app.models import Alert, Event, EvidenceItem, Incident, Investigation, ScenarioRun, ThreatIndicator, User
 from app.simulation.scenarios import BY_KEY as SCENARIO_BY_KEY
@@ -36,6 +37,8 @@ class Act:
     EVIDENCE_VERIFY = "evidence.verify"
     EVIDENCE_ANNOTATE = "evidence.annotate"
     FINDING_CHANGE = "investigation.finding"
+    DECISION = "investigation.decision"
+    DECISION_HINT = "investigation.decision_hint"
     SUBMIT = "investigation.submit"
     REVIEW = "investigation.review"
     UPDATE = "investigation.update"
@@ -130,6 +133,7 @@ def workspace(db: Session, inv: Investigation, user: User) -> dict[str, Any]:
         "mitre_selected": list(inv.mitre_selected or []),
         "correlation_judgements": dict(inv.correlation_judgements or {}),
         "findings": list(inv.findings or []),
+        "decisions": dec.serialize(dec.for_rule(alert.rule_id), inv.decisions or {}),
         "mitre_catalog": [{"id": t.id, "name": t.name, "tactics": [mitre.TACTIC_NAME[x] for x in t.tactics]}
                           for t in sorted(mitre.TECHNIQUES.values(), key=lambda t: t.id)],
         "evidence": [_evidence_out(e) for e in inv.evidence],
@@ -524,6 +528,62 @@ def remove_finding(public_id: str, finding_id: str, request: Request,
     _audit(db, request, user, Act.FINDING_CHANGE, public_id, {"finding": finding_id, "op": "delete"})
     db.commit()
     return _respond(db, public_id, user)
+
+
+# ---------------------------------------------------------------- decision simulator
+
+class DecisionBody(StrictModel):
+    option: str = Field(min_length=1, max_length=4)
+
+
+def _decision(inv: Investigation, decision_id: str) -> dec.Decision:
+    d = dec.find(inv.alert.rule_id, decision_id)
+    if d is None:
+        raise api_error(404, "not_found", "Decision point not found for this investigation.")
+    if inv.status != InvestigationStatus.OPEN:
+        raise api_error(409, "investigation_submitted", "This investigation has been submitted.")
+    return d
+
+
+@router.post("/investigations/{public_id}/decisions/{decision_id}")
+def answer_decision(public_id: str, decision_id: str, body: DecisionBody, request: Request,
+                    user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Record the analyst's choice at a decision point (first choice is final) and return process feedback."""
+    inv = _load(db, public_id, user, write=True)
+    d = _decision(inv, decision_id)
+    state = dict(inv.decisions or {})
+    st = dict(state.get(d.id) or {})
+    if st.get("choice"):
+        raise api_error(409, "already_answered", "This decision has already been made; its feedback is shown below it.")
+    opt = next((o for o in d.options if o.id == body.option), None)
+    if opt is None:
+        raise api_error(422, "invalid_option", "Unknown option for this decision.")
+    pts = max(0, dec.QUALITY_POINTS[opt.quality] - (dec.HINT_COST if st.get("hint_used") else 0))
+    st.update(choice=opt.id, quality=opt.quality, points=pts, at=utcnow().isoformat())
+    state[d.id] = st
+    inv.decisions = state
+    _audit(db, request, user, Act.DECISION, public_id, {"decision": d.id, "option": opt.id})
+    db.commit()
+    return {"decisions": dec.serialize(dec.for_rule(inv.alert.rule_id), state)}
+
+
+@router.post("/investigations/{public_id}/decisions/{decision_id}/hint")
+def decision_hint(public_id: str, decision_id: str, request: Request,
+                  user: User = Depends(require_permission(Permission.INVESTIGATIONS_WORK)), db: Session = Depends(get_db)):
+    """Reveal the mentor's hint for a decision point; costs one point of that decision."""
+    inv = _load(db, public_id, user, write=True)
+    d = _decision(inv, decision_id)
+    state = dict(inv.decisions or {})
+    st = dict(state.get(d.id) or {})
+    if st.get("choice"):
+        raise api_error(409, "already_answered", "This decision has already been made.")
+    if not st.get("hint_used"):
+        st["hint_used"] = True
+        state[d.id] = st
+        inv.decisions = state
+        _audit(db, request, user, Act.DECISION_HINT, public_id, {"decision": d.id})
+        db.commit()
+    return {"decisions": dec.serialize(dec.for_rule(inv.alert.rule_id), state)}
 
 
 # ---------------------------------------------------------------- submission & review

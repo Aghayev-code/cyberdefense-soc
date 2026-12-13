@@ -294,6 +294,7 @@ export function guideFor(pathname: string): PageGuide | null {
 /** One-line hints for the numbered panels of the investigation workspace (by panel id). */
 export const PANEL_GUIDES: Record<string, string> = {
   overview: 'Alertin "pasportu": hansı qayda işləyib, nə vaxt, hansı istifadəçi və kompüter. Əvvəlcə bunu oxuyun və "qayda nəyi tutub?" sualına cavab verin.',
+  decisions: 'Qərar nöqtələri: real SOC-da hər addımda "indi nəyi yoxlamalıyam?" sualı olur. Hər sualda ən məntiqli addımı seçin və "Confirm decision" basın. İlk seçiminiz qiymətləndirilir və dəyişmir, ona görə tələsməyin. Michael Carter dərhal izah edir: addım uyğun idimi, hansı sübut lazımdır, nə hələ məlum deyil və növbəti addım nədir. Rəy alertin son qərarını (True/False Positive) demir: o yalnız göndərdikdən sonra qiymətləndirilir. İpucu lazımdırsa "Hint" düyməsi var, amma 1 bal aparır.',
   'related-events': 'Alerti yaradan loglar. Hər sətrə baxın: nə baş verib, uğurlu olubmu, nə vaxt? Vacib sətri sübut kimi əlavə edin.',
   timeline: 'Hadisələrin vaxt ardıcıllığı. Sual: əvvəl nə oldu, sonra nə oldu? Rəngli nöqtələr hadisənin növünü göstərir (giriş, proses, şəbəkə, hesab). Filtrlərlə yalnız bir istifadəçiyə və ya hosta baxa bilərsiniz. Sarı xətt uzun fasiləni göstərir. Sətrə klikləsəniz detallar açılır.',
   source: 'Fəaliyyətin haradan gəldiyi. IP daxilidir (10.x, 192.168.x) yoxsa xarici? Xarici IP-ni threat intelligence-də yoxlayın.',
