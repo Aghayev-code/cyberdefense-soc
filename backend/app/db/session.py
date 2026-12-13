@@ -19,7 +19,12 @@ def build_engine(url: str) -> Engine:
     if url.startswith("sqlite"):
         _ensure_sqlite_dir(url)
         connect_args["check_same_thread"] = False
-    engine = create_engine(url, connect_args=connect_args, future=True)
+    kwargs = {}
+    if url.startswith("postgresql"):
+        # Serverless Postgres (e.g. Neon) suspends idle compute and drops connections:
+        # check each pooled connection before use and recycle them regularly.
+        kwargs.update(pool_pre_ping=True, pool_recycle=300, pool_size=5, max_overflow=5)
+    engine = create_engine(url, connect_args=connect_args, future=True, **kwargs)
 
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")

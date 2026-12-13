@@ -124,9 +124,24 @@ server send the page CSP as a header.
 
 **Free-plan caveats**:
 - The service sleeps after about 15 idle minutes, and the first request then takes up to a minute.
-- The free plan has **no persistent disk**, so the SQLite database resets on every redeploy or
-  restart: the accounts are recreated with their temporary passwords, and lab data is lost.
-- To keep data, use a paid instance with a disk mounted at `/data`.
+- The free plan has **no persistent disk**. Keep the data in a free hosted PostgreSQL database
+  instead (below); otherwise the SQLite fallback is wiped on every restart, sleep or redeploy.
+
+### Persistent data for free: Neon PostgreSQL
+
+1. Create a free project at [neon.tech](https://neon.tech). Pick the region closest to the Render
+   service: the Blueprint's default is Oregon, so choose AWS US West 2 (Oregon).
+2. In Neon, open **Connect** and copy the connection string
+   (`postgresql://…@….neon.tech/neondb?sslmode=require…`).
+3. In Render, go to **cyberdefense-soc → Environment → Add Environment Variable**: key
+   `DATABASE_URL`, value the connection string. Then **Save Changes**, which redeploys.
+4. On start the container migrates the Neon database and runs the bootstrap. From then on, data,
+   passwords and progress survive sleeps, restarts and redeploys. The accounts are created once,
+   from the temporary passwords, and are never reset.
+
+The app accepts `postgres://` and `postgresql://` URLs and uses psycopg 3, with connection
+health checks for Neon's idle suspend. The free tier's storage (0.5 GB at the time of writing) holds
+a few hundred thousand events. Purge old batches under Logs if it fills up.
 
 ### Any Docker host
 
@@ -414,6 +429,8 @@ weakest rubric area.
 ```bash
 cd backend && source .venv/bin/activate && python -m pytest -q
 cd frontend && npm run typecheck && npm test && npm run lint && npm run build
+# the same backend suite against PostgreSQL (throwaway database; it is dropped and recreated):
+TEST_DATABASE_URL=postgresql://user:pass@127.0.0.1/soc_test python -m pytest -q
 ```
 
 Results at the end of Phase 8:
@@ -428,7 +445,8 @@ known vulnerabilities.
 
 ## Known limitations
 
-- **SQLite** is right for a single-instance lab. Detection loads a log source's events into memory
+- **SQLite by default, PostgreSQL supported.** The whole test suite and every migration pass on
+  both (`TEST_DATABASE_URL=postgresql://… pytest`). SQLite is right for a single-instance lab. Detection loads a log source's events into memory
   for each run. Measured with about 87k events: generating and ingesting a
   lab batch takes 3–5 s, the dashboard answers in under 250 ms and event search in under 50 ms, but it is not built for production
   volumes.

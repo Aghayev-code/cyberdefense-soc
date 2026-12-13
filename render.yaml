@@ -19,6 +19,11 @@ services:
         value: cf-connecting-ip
       - key: TRUSTED_PROXY_HOPS
         value: "0"
+      # Persistent database. Paste the Neon (or any PostgreSQL) connection string in the Render
+      # dashboard; it is never stored in this file. Without it the service falls back to SQLite on
+      # the free plan's temporary disk, which is wiped on every restart, sleep or redeploy.
+      - key: DATABASE_URL
+        sync: false
       # Temporary passwords for the first two accounts (`analyst`, `lead`). Render generates random
       # values; read them under the service's Environment tab. Both must be changed at first sign-in.
       - key: BOOTSTRAP_ANALYST_PASSWORD

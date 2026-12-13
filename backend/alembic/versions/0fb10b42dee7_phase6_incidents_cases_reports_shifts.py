@@ -176,14 +176,19 @@ def upgrade() -> None:
     # ### end Alembic commands ###
 
     # Backfill: investigations escalated before Phase 6 get their incident record.
-    op.execute("""
+    # Random public id and boolean literal differ per backend (SQLite vs PostgreSQL).
+    if op.get_bind().dialect.name == "postgresql":
+        rand_id, true = "upper(substr(md5(random()::text || clock_timestamp()::text), 1, 10))", "true"
+    else:
+        rand_id, true = "upper(substr(hex(randomblob(5)), 1, 10))", "1"
+    op.execute(f"""
         INSERT INTO incidents (public_id, title, severity, status, investigation_id, detected_at, created_at, description,
                                created_by_id, affected_hosts, affected_users, techniques, impact, updated_at)
-        SELECT 'INC-' || upper(substr(hex(randomblob(5)), 1, 10)), a.title, a.severity, 'active', i.id,
+        SELECT 'INC-' || {rand_id}, a.title, a.severity, 'active', i.id,
                coalesce(a.first_event_at, a.created_at), coalesce(i.submitted_at, a.created_at), coalesce(i.escalation_reason, ''),
                i.analyst_id, '[]', '[]', '[]', '', coalesce(i.submitted_at, a.created_at)
         FROM investigations i JOIN alerts a ON a.id = i.alert_id
-        WHERE i.escalate = 1 AND i.status != 'open'
+        WHERE i.escalate = {true} AND i.status != 'open'
           AND NOT EXISTS (SELECT 1 FROM incidents x WHERE x.investigation_id = i.id)
     """)
     op.execute("""

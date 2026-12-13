@@ -7,3 +7,4 @@ pydantic-settings==2.16.4
 argon2-cffi==25.1.0
 python-multipart==0.0.34
 PyYAML==6.0.4
+psycopg[binary]==3.2.13

@@ -8,8 +8,10 @@ are not windowed.
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Float, String, func, or_, select
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.functions import FunctionElement
 
 from app.core.enums import IncidentStatus, InvestigationStatus, Severity
 from app.core.time import utcnow
@@ -21,13 +23,73 @@ ACTIVITY_PREFIXES = ("log.", "alert.", "investigation.", "incident.", "case.", "
 _SEV_ORDER = [s.value for s in Severity]
 
 
+# Portable SQL for the two date operations the dashboard needs. Timestamps are stored as naive UTC
+# (see app.db.types.UTCDateTime), so no session time zone is involved on either backend.
+
+class _SecondsBetween(FunctionElement):
+    type = Float()
+    inherit_cache = True
+
+
+@compiles(_SecondsBetween)
+def _seconds_sqlite(element, compiler, **kw):
+    later, earlier = (compiler.process(c, **kw) for c in element.clauses)
+    return f"((julianday({later}) - julianday({earlier})) * 86400.0)"
+
+
+@compiles(_SecondsBetween, "postgresql")
+def _seconds_pg(element, compiler, **kw):
+    later, earlier = (compiler.process(c, **kw) for c in element.clauses)
+    return f"EXTRACT(EPOCH FROM ({later} - {earlier}))"
+
+
+class _TimeBucket(FunctionElement):
+    """Truncate a timestamp to a unit and render it as 'YYYY-MM-DD HH:MM:SS' text.
+
+    One subclass per unit: the unit is part of the class (and so of SQLAlchemy's statement cache
+    key), never a bound value, which the cache would ignore.
+    """
+    type = String()
+    inherit_cache = True
+    unit = "hour"
+
+
+class _HourBucket(_TimeBucket):
+    inherit_cache = True
+    unit = "hour"
+
+
+class _DayBucket(_TimeBucket):
+    inherit_cache = True
+    unit = "day"
+
+
+class _SecondBucket(_TimeBucket):
+    inherit_cache = True
+    unit = "second"
+
+
+_SQLITE_FMT = {"hour": "%Y-%m-%d %H:00:00", "day": "%Y-%m-%d 00:00:00", "second": "%Y-%m-%d %H:%M:%S"}
+
+
+@compiles(_TimeBucket)
+def _bucket_sqlite(element, compiler, **kw):
+    (column,) = list(element.clauses)
+    return f"strftime('{_SQLITE_FMT[element.unit]}', {compiler.process(column, **kw)})"
+
+
+@compiles(_TimeBucket, "postgresql")
+def _bucket_pg(element, compiler, **kw):
+    (column,) = list(element.clauses)
+    return f"to_char(date_trunc('{element.unit}', {compiler.process(column, **kw)}), 'YYYY-MM-DD HH24:MI:SS')"
+
+
 def _seconds_between(later, earlier):
-    # SQLite: julianday difference in days -> seconds.
-    return (func.julianday(later) - func.julianday(earlier)) * 86400.0
+    return _SecondsBetween(later, earlier)
 
 
 def _bucket_expr(column, hourly: bool):
-    return func.strftime("%Y-%m-%d %H:00:00" if hourly else "%Y-%m-%d 00:00:00", column)
+    return _HourBucket(column) if hourly else _DayBucket(column)
 
 
 def _buckets(start: datetime, end: datetime, hourly: bool) -> list[datetime]:
@@ -89,7 +151,7 @@ def build_dashboard(db: Session, range_key: RangeKey) -> dict[str, Any]:
     avg_eps = (total_events / span_seconds) if total_events and span_seconds else None
     peak_eps = None
     if total_events:
-        per_second = func.strftime("%Y-%m-%d %H:%M:%S", Event.timestamp)
+        per_second = _SecondBucket(Event.timestamp)
         sub = select(func.count().label("c")).select_from(Event).where(*ev_conds).group_by(per_second).subquery()
         peak_eps = db.scalar(select(func.max(sub.c.c)))
 

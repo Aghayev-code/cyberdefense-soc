@@ -48,6 +48,16 @@ class Settings(BaseSettings):
     max_records_per_upload: int = Field(default=50_000, ge=10, le=1_000_000)
     max_generated_events: int = Field(default=50_000, ge=100, le=1_000_000)
 
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _normalise_database_url(cls, v: str) -> str:
+        # Hosted Postgres providers (Neon, Render, Heroku) hand out postgres:// or postgresql:// URLs;
+        # use the psycopg 3 driver for both.
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, v):

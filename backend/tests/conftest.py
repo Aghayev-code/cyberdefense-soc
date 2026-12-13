@@ -33,8 +33,22 @@ def _reset_rate_limits():
     reset_all()
 
 
+# Set TEST_DATABASE_URL (e.g. postgresql://user:pass@127.0.0.1/soc_test) to run the whole suite
+# against PostgreSQL instead of a throwaway SQLite file per test.
+_PG_URL = os.environ.get("TEST_DATABASE_URL")
+
+
 @pytest.fixture
 def db_engine(tmp_path):
+    if _PG_URL:
+        from app.core.config import Settings
+
+        engine = build_engine(Settings(database_url=_PG_URL).database_url)
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
+        yield engine
+        engine.dispose()
+        return
     engine = build_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
     yield engine

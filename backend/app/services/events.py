@@ -36,7 +36,8 @@ def apply_filters(stmt: Select, f: EventFilters) -> Select:
     conds = []
     if f.q:
         pattern = _like(f.q)
-        conds.append(or_(Event.raw_message.like(pattern, escape="\\"), Event.message.like(pattern, escape="\\")))
+        # ILIKE: case-insensitive on every backend (SQLite LIKE already is; PostgreSQL LIKE is not).
+        conds.append(or_(Event.raw_message.ilike(pattern, escape="\\"), Event.message.ilike(pattern, escape="\\")))
     if f.start:
         conds.append(Event.timestamp >= f.start)
     if f.end:
