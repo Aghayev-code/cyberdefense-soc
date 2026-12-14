@@ -17,6 +17,7 @@ from app.models.soc import (
     LearningAttempt,
     ScenarioRun,
     Shift,
+    TrackAttempt,
     WrittenAnswer,
     XpEntry,
     alert_events,
@@ -24,6 +25,7 @@ from app.models.soc import (
 from app.models.user import User, UserSession
 
 __all__ = [
+    "TrackAttempt",
     "WrittenAnswer",
     "Alert",
     "Case",

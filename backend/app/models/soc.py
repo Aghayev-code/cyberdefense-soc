@@ -406,6 +406,23 @@ class LearningAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class TrackAttempt(Base):
+    """A graded theory check or practice set of a learning-track module (e.g. Networking). Awards no XP."""
+
+    __tablename__ = "track_attempts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    track: Mapped[str] = mapped_column(String(32))
+    module: Mapped[str] = mapped_column(String(32))
+    part: Mapped[str] = mapped_column(String(16))  # theory | practice
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    correct: Mapped[int] = mapped_column(Integer)
+    total: Mapped[int] = mapped_column(Integer)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class WrittenAnswer(Base):
     """An analyst's own answer to a Learning Center written question, kept so it can be reread and improved."""
 

@@ -30,6 +30,9 @@ import { MitrePage } from './pages/MitrePage'
 import { PerformancePage } from './pages/PerformancePage'
 import { ScenarioPage } from './pages/ScenarioPage'
 import { TopicPage } from './pages/TopicPage'
+import { NetworkingTrackPage } from './pages/NetworkingTrackPage'
+import { NetworkModulePage } from './pages/NetworkModulePage'
+import { NetworkToolsPage } from './pages/NetworkToolsPage'
 import { ThreatIntelPage } from './pages/ThreatIntelPage'
 
 const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel', '/incidents', '/cases', '/reports', '/shifts', '/mitre', '/learning', '/performance'])
@@ -90,6 +93,9 @@ export default function App() {
         <Route path="learning" element={<LearningCenterPage />} />
         <Route path="learning/topics/:topicKey" element={<TopicPage />} />
         <Route path="learning/scenarios/:scenarioKey" element={<ScenarioPage />} />
+        <Route path="learning/networking" element={<NetworkingTrackPage />} />
+        <Route path="learning/networking/tools" element={<NetworkToolsPage />} />
+        <Route path="learning/networking/:moduleKey" element={<NetworkModulePage />} />
         <Route path="performance" element={<PerformancePage />} />
         {MODULES.filter((m) => !IMPLEMENTED.has(m.path)).map((m) => (
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />

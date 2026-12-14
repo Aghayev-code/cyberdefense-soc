@@ -14,7 +14,7 @@ from app.core.permissions import Permission, has_permission
 from app.db.session import get_db
 from app.detection import lab
 from app.detection.engine import logic_summary, sync_native_rules
-from app.models import DetectionRule, LearningAttempt, User, WrittenAnswer
+from app.models import DetectionRule, LearningAttempt, TrackAttempt, User, WrittenAnswer
 from app.core.time import utcnow
 from app.schemas.common import StrictModel
 from app.services import audit
@@ -22,6 +22,7 @@ from app.services import performance as perf_svc
 from app.services import scenarios as scenario_svc
 from app.simulation.scenarios import BY_KEY as SCENARIOS
 from app.training import learning
+from app.training import networking
 
 router = APIRouter(tags=["training"])
 
@@ -193,6 +194,108 @@ def written_covered(key: str, qid: str, body: CoveredBody, user: User = Depends(
     row.covered = sorted(set(body.covered))
     db.commit()
     return {"covered": row.covered}
+
+
+# ---------------------------------------------------------------- Learning tracks (Networking)
+
+def _module(key: str):
+    m = networking.BY_KEY.get(key)
+    if m is None:
+        raise api_error(404, "not_found", "Module not found.")
+    return m
+
+
+def _track_attempts(db: Session, user: User, module: str | None = None) -> list[TrackAttempt]:
+    q = select(TrackAttempt).where(TrackAttempt.user_id == user.id, TrackAttempt.track == networking.TRACK)
+    if module:
+        q = q.where(TrackAttempt.module == module)
+    return list(db.scalars(q.order_by(TrackAttempt.id.desc())))
+
+
+def _module_status(attempts: list[TrackAttempt], key: str) -> dict:
+    mine = [a for a in attempts if a.module == key]
+    th = [a for a in mine if a.part == "theory"]
+    pr = [a for a in mine if a.part == "practice"]
+    best = max(pr, key=lambda a: (a.correct, -a.id), default=None)
+    return {"theory_passed": any(a.passed for a in th), "practice_passed": any(a.passed for a in pr),
+            "practice_best": {"correct": best.correct, "total": best.total} if best else None}
+
+
+@router.get("/learning/tracks")
+def list_tracks(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    attempts = _track_attempts(db, user)
+    done = sum(_module_status(attempts, m.key)["practice_passed"] for m in networking.MODULES)
+    return {"items": [{"key": networking.TRACK, "title": networking.TITLE, "modules": len(networking.MODULES), "completed": done}]}
+
+
+@router.get("/learning/tracks/networking")
+def networking_track(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    attempts = _track_attempts(db, user)
+    return {"key": networking.TRACK, "title": networking.TITLE, "pass_ratio": networking.PASS_RATIO,
+            "modules": [{**networking.summary(m), **_module_status(attempts, m.key)} for m in networking.MODULES]}
+
+
+@router.get("/learning/tracks/networking/{key}")
+def networking_module(key: str, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    m = _module(key)
+    attempts = _track_attempts(db, user, m.key)
+    status = _module_status(attempts, m.key)
+    i = networking.MODULES.index(m)
+    nav = {"previous": networking.MODULES[i - 1].key if i > 0 else None,
+           "next": networking.MODULES[i + 1].key if i + 1 < len(networking.MODULES) else None}
+    return {**networking.summary(m), **status, "nav": nav, "theory": networking.theory(m),
+            # practice opens only after the theory check has been passed
+            "practice": networking.practice(m) if status["theory_passed"] else None,
+            "history": [{"part": a.part, "correct": a.correct, "total": a.total, "passed": a.passed, "created_at": a.created_at}
+                        for a in attempts[:8]]}
+
+
+class TheoryBody(StrictModel):
+    answers: dict[str, int] = Field(max_length=20)
+
+
+class PracticeBody(StrictModel):
+    answers: dict[str, int | str] = Field(max_length=20)
+
+
+def _record(db: Session, request: Request, user: User, m, part: str, answers: dict, result: dict) -> None:
+    db.add(TrackAttempt(user_id=user.id, track=networking.TRACK, module=m.key, part=part, answers=answers,
+                        correct=result["correct"], total=result["total"], passed=result["passed"]))
+    audit.record(db, action=f"learning.track_{part}", outcome="success", request=request, actor=user, target_type="track_module",
+                 target_id=f"{networking.TRACK}:{m.key}", details={"correct": result["correct"], "total": result["total"]})
+    db.commit()
+
+
+@router.post("/learning/tracks/networking/{key}/theory")
+def networking_theory(key: str, body: TheoryBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                      db: Session = Depends(get_db)):
+    m = _module(key)
+    if set(body.answers) != {q.id for q in m.questions}:
+        raise api_error(422, "incomplete_check", "Answer every question before submitting.")
+    if any(not 0 <= body.answers[q.id] < len(q.options) for q in m.questions):
+        raise api_error(422, "invalid_answer", "One of the answers is not a valid option.")
+    result = networking.grade_theory(m, body.answers)
+    _record(db, request, user, m, "theory", body.answers, result)
+    return result
+
+
+@router.post("/learning/tracks/networking/{key}/practice")
+def networking_practice(key: str, body: PracticeBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                        db: Session = Depends(get_db)):
+    m = _module(key)
+    if not _module_status(_track_attempts(db, user, m.key), m.key)["theory_passed"]:
+        raise api_error(409, "theory_required", "Pass the theory check of this module before the practice.")
+    tasks = {t.id: t for t in m.tasks}
+    if set(body.answers) != set(tasks):
+        raise api_error(422, "incomplete_practice", "Answer every task before submitting.")
+    for tid, a in body.answers.items():
+        t = tasks[tid]
+        bad = (not isinstance(a, int) or not 0 <= a < len(t.options)) if t.kind == "choice" else (not isinstance(a, str) or not 0 < len(a) <= 200)
+        if bad:
+            raise api_error(422, "invalid_answer", f"Answer for task {tid} is not valid.")
+    result = networking.grade_practice(m, body.answers)
+    _record(db, request, user, m, "practice", body.answers, result)
+    return result
 
 
 # ---------------------------------------------------------------- Detection Rule Testing Lab

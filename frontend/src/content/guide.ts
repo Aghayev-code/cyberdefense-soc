@@ -253,6 +253,35 @@ const ENTRIES: Entry[] = [
     terms: [T.xp],
   },
   {
+    match: starts('/learning/networking/tools'),
+    title: 'Şəbəkə lab alətləri',
+    what: 'Brauzerdə işləyən lab terminalı və subnet kalkulyatoru (sintetik şəbəkə, real sistemə sorğu getmir), həmçinin Cisco Packet Tracer, Wireshark və Nmap üçün öz kompüterinizdə addım-addım təlimat.',
+    steps: [
+      'Terminalda "help" yazın, sonra ipconfig /all, ping, tracert, nslookup əmrlərini sınayın.',
+      'Subnet kalkulyatoruna IP/prefix yazıb şəbəkə, broadcast və host sayını görün.',
+      'Real alətləri yalnız öz şəbəkənizdə işlədin.',
+    ],
+    terms: [T.ip],
+  },
+  {
+    match: detail('/learning/networking/'),
+    title: 'Networking modulu',
+    what: 'Hər modulun iki hissəsi var: "Theory" — qısa dərslər və sual; "Practice" — lab terminalı, Wireshark üslubunda capture, Packet Tracer tapşırığı və SOC alətləri. Praktika nəzəriyyəni keçəndən sonra açılır.',
+    steps: [
+      'Dərsləri bir-bir oxuyun ("Next lesson"), sonra "Theory check" suallarını cavablayın.',
+      'Keçəndən sonra "Practice" tabında tapşırıqların cavabını alətlərdə tapıb yazın.',
+      'Düzgün cavablar yalnız göndərəndən sonra göstərilir. Bu bölmə XP vermir.',
+    ],
+    terms: [T.ip],
+  },
+  {
+    match: starts('/learning/networking'),
+    title: 'Networking',
+    what: 'Şəbəkənin əsasları 9 modulda: IP/MAC, switch, routing, DHCP, DNS, ev routeri, e-poçt, FTP və VLAN. Modullar ardıcıl gedir, amma istədiyinizi aça bilərsiniz.',
+    steps: ['1-ci moduldan başlayın.', 'Hər modulda əvvəl nəzəriyyə, sonra praktika.', '"Network lab tools" düyməsi ilə alətləri ayrıca açın.'],
+    terms: [T.ip],
+  },
+  {
     match: starts('/learning'),
     title: 'Learning Center',
     what: 'Öyrənmə mərkəzi. "Topics" tabında nəzəri mövzular, "Scenarios" tabında praktiki tapşırıqlar, "Glossary" tabında isə bütün terminlərin izahı var. Hər mövzunun sonunda onu tətbiq edə biləcəyiniz ssenarilər göstərilir.',
@@ -260,6 +289,7 @@ const ENTRIES: Entry[] = [
       'Tam yenisinizsə: "Topics" tabından əvvəlcə "SOC Fundamentals", "SIEM" və "Windows Event Logs" mövzularını oxuyun.',
       'Sonra "Scenarios" tabına keçin və "beginner" (başlanğıc) səviyyəli ssenari ilə başlayın.',
       'Hər ssenaridən sonra mentorun rəyini oxuyun: ən çox oradan öyrənəcəksiniz.',
+      'Tabların altındakı "Tracks" sırasında "Networking" bölməsi var: şəbəkə mövzuları nəzəri və praktiki hissələrlə.',
     ],
     terms: [T.investigation, T.xp],
   },

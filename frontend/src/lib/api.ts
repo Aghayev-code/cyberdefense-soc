@@ -65,6 +65,11 @@ import type {
   TopicSummary,
   WrittenReveal,
   GlossaryEntry,
+  TrackSummary,
+  NetModuleSummary,
+  NetModuleDetail,
+  NetTheoryResult,
+  NetPracticeResult,
 } from './types'
 
 export class ApiError extends Error {
@@ -308,6 +313,13 @@ export const api = {
   saveCovered: (key: string, id: string, covered: number[]) =>
     request<{ covered: number[] }>(`/learning/topics/${encodeURIComponent(key)}/written/${encodeURIComponent(id)}/covered`, { method: 'PUT', body: { covered } }),
   glossary: () => request<{ items: GlossaryEntry[] }>('/learning/glossary'),
+  tracks: () => request<{ items: TrackSummary[] }>('/learning/tracks'),
+  networking: () => request<{ key: string; title: string; pass_ratio: number; modules: NetModuleSummary[] }>('/learning/tracks/networking'),
+  netModule: (key: string) => request<NetModuleDetail>(`/learning/tracks/networking/${encodeURIComponent(key)}`),
+  netTheory: (key: string, answers: Record<string, number>) =>
+    request<NetTheoryResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/theory`, { method: 'POST', body: { answers } }),
+  netPractice: (key: string, answers: Record<string, string | number>) =>
+    request<NetPracticeResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/practice`, { method: 'POST', body: { answers } }),
   labMeta: () => request<{ datasets: LabDataset[]; rules: LabRule[] }>('/detection/lab/datasets'),
   labRun: (body: { rule_id: string; dataset: string; threshold?: number | null; timeframe_seconds?: number | null }) =>
     request<LabResult>('/detection/lab/run', { method: 'POST', body }),

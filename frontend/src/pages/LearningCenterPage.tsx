@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, CircleDashed, PlayCircle } from 'lucide-react'
+import { BookOpen, CheckCircle2, CircleDashed, Network, PlayCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -9,7 +9,7 @@ import { Tabs } from '../components/ui/Tabs'
 import { Glossary } from '../components/learning/Glossary'
 import { DIFFICULTY_TONE } from '../config/training'
 import { api } from '../lib/api'
-import type { ScenarioSummary, TopicSummary } from '../lib/types'
+import type { ScenarioSummary, TopicSummary, TrackSummary } from '../lib/types'
 
 type Tab = 'topics' | 'scenarios' | 'glossary'
 
@@ -31,9 +31,11 @@ export function LearningCenterPage() {
   const tab: Tab = sp.get('tab') === 'scenarios' ? 'scenarios' : sp.get('tab') === 'glossary' ? 'glossary' : 'topics'
   const [topics, setTopics] = useState<TopicSummary[] | null>(null)
   const [scenarios, setScenarios] = useState<ScenarioSummary[] | null>(null)
+  const [tracks, setTracks] = useState<TrackSummary[]>([])
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     Promise.all([api.topics(), api.scenarios()]).then(([t, s]) => { setTopics(t.items); setScenarios(s.items) }, (e: Error) => setError(e.message))
+    api.tracks().then((r) => setTracks(r.items), () => setTracks([]))
   }, [])
   if (!user) return null
   const passed = topics?.filter((t) => t.passed).length ?? 0
@@ -57,6 +59,18 @@ export function LearningCenterPage() {
           </div>
           <Tabs label="Learning Center sections" value={tab} onChange={(t) => setSp(t === 'topics' ? {} : { tab: t })}
             tabs={[{ value: 'topics', label: 'Topics', count: topics.length }, { value: 'scenarios', label: 'Scenarios', count: scenarios.length }, { value: 'glossary', label: 'Glossary' }]} />
+          {tracks.length > 0 && (
+            <nav aria-label="Learning tracks" className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Tracks</span>
+              {tracks.map((t) => (
+                <Link key={t.key} to={`/learning/${t.key}`} className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:border-accent">
+                  <Network className="size-4 text-accent" aria-hidden />
+                  <span className="font-medium">{t.title}</span>
+                  <span className="text-xs tabular-nums text-fg-subtle">{t.completed}/{t.modules} modules</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           {tab === 'glossary' ? <Glossary /> : tab === 'topics' ? (
             <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {topics.map((t, i) => (
