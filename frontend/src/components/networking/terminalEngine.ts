@@ -55,6 +55,30 @@ function nslookup(args: string[]): string[] {
   return DNS[name] ? [...head, `Name:    ${name}`, `Address:  ${DNS[name]}`] : [...head, `*** srv-dns.netlab.local can't find ${name}: Non-existent domain`]
 }
 
+/** netstat: active connections; -a adds listening sockets, -o adds the owning process id. */
+function netstat(args: string[]): string[] {
+  const flags = args.join('')
+  const all = flags.includes('a')
+  const pid = flags.includes('o')
+  const rows: [string, string, string, string, string][] = [
+    ['TCP', `${ME.ip}:50123`, '192.168.20.80:80', 'ESTABLISHED', '4120'],
+    ['TCP', `${ME.ip}:50511`, '192.168.20.25:25', 'TIME_WAIT', '0'],
+    ['TCP', `${ME.ip}:50980`, '203.0.113.10:443', 'ESTABLISHED', '4120'],
+  ]
+  const listen: [string, string, string, string, string][] = [
+    ['TCP', '0.0.0.0:135', '0.0.0.0:0', 'LISTENING', '912'],
+    ['TCP', '0.0.0.0:445', '0.0.0.0:0', 'LISTENING', '4'],
+    ['TCP', '0.0.0.0:3389', '0.0.0.0:0', 'LISTENING', '1176'],
+    ['TCP', '0.0.0.0:4444', '0.0.0.0:0', 'LISTENING', '6120'],
+    ['UDP', '0.0.0.0:68', '*:*', '', '1288'],
+  ]
+  const show = all ? [...listen, ...rows] : rows
+  const head = `  Proto  Local Address          Foreign Address        State${pid ? '           PID' : ''}`
+  return ['Active Connections', '', head,
+    ...show.map(([p, l, f, st, id]) => `  ${p.padEnd(7)}${l.padEnd(23)}${f.padEnd(23)}${st.padEnd(16)}${pid ? id : ''}`.trimEnd()),
+    ...(all ? [] : ['', '(dinləyən portlar üçün: netstat -an  |  proses ID ilə: netstat -ano)'])]
+}
+
 function nmap(args: string[]): string[] {
   const target = args.find((a) => !a.startsWith('-'))
   const sweep = args.includes('-sn')
@@ -87,7 +111,7 @@ const IPCONFIG_ALL = ['Windows IP Configuration', '', `   Host Name . . . . . . 
   `   Default Gateway . . . . . . . . . : ${ME.gw}`, `   DHCP Server . . . . . . . . . . . : ${ME.dhcp}`, `   DNS Servers . . . . . . . . . . . : ${ME.dns}`]
 
 export const HELP = ['Mövcud əmrlər (simulyasiya, sintetik lab şəbəkəsi):', '  ipconfig | ipconfig /all', '  ping <ip|ad>', '  arp -a', '  tracert <ip|ad>',
-  '  nslookup <ad>  |  nslookup -type=mx <domen>', '  netstat -an', '  nmap -sn 192.168.20.0/24  |  nmap <lab ip>', '  cls']
+  '  nslookup <ad>  |  nslookup -type=mx <domen>', '  netstat | netstat -an | netstat -ano', '  nmap -sn 192.168.20.0/24  |  nmap <lab ip>', '  cls']
 
 export function run(input: string, s: TermState): [string[] | 'clear', TermState] {
   const parts = input.trim().split(/\s+/)
@@ -108,9 +132,7 @@ export function run(input: string, s: TermState): [string[] | 'clear', TermState
       return [[`Interface: ${ME.ip} --- 0x4`, '  Internet Address      Physical Address      Type',
         ...s.arp.map((ip) => `  ${ip.padEnd(22)}${(findHost(ip)?.mac ?? '').padEnd(22)}dynamic`), `  ${'192.168.10.255'.padEnd(22)}${'ff-ff-ff-ff-ff-ff'.padEnd(22)}static`], s]
     }
-    case 'netstat': return [['Active Connections', '', '  Proto  Local Address          Foreign Address        State',
-      `  TCP    ${ME.ip}:50123     192.168.20.80:80       ESTABLISHED`, `  TCP    ${ME.ip}:50511     192.168.20.25:25       TIME_WAIT`,
-      `  TCP    ${ME.ip}:50980     203.0.113.10:443       ESTABLISHED`, '  UDP    0.0.0.0:68             *:*'], s]
+    case 'netstat': return [netstat(args.map((a) => a.toLowerCase())), s]
     default: return [[`'${parts[0]}' is not recognized as an internal or external command. Yazın: help`], s]
   }
 }

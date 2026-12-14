@@ -1,63 +1,135 @@
-"""Learning Center Networking track: theory first, practice after, answers only after submission, no XP."""
+"""Learning Center Networking track v2: 23-module roadmap, five parts per module, server-side grading,
+answers only after submission, gating lessons -> lab -> SOC, XP for evaluated work only (once each)."""
 import json
+import re
+from collections import Counter
 
 from app.training import networking
+from app.training.networking import progress, track
 
 BASE = "/api/learning/tracks/networking"
 
 
-def _theory_answers(m, right=True):
-    return {q.id: (q.correct if right else (q.correct + 1) % len(q.options)) for q in m.questions}
+def _lesson_answers(ls, right=True):
+    return {q.id: (q.correct if right else (q.correct + 1) % len(q.options)) for q in ls.questions}
 
 
-def _practice_answers(m):
-    return {t.id: (t.correct if t.kind == "choice" else t.accept[0]) for t in m.tasks}
+def _task_answers(tasks):
+    return {t.id: (t.correct if t.kind == "choice" else t.accept[0]) for t in tasks}
 
 
-def test_track_lists_nine_modules_without_answers(analyst_client):
+def _pass_lessons(client, m):
+    for ls in m.lessons:
+        if ls.questions:
+            r = client.post(f"{BASE}/{m.key}/lessons/{ls.key}/check", json={"answers": _lesson_answers(ls)})
+            assert r.status_code == 200 and r.json()["passed"], (m.key, ls.key)
+
+
+def test_roadmap_has_23_modules_in_five_categories(analyst_client):
     r = analyst_client.get("/api/learning/tracks").json()["items"]
-    assert r == [{"key": "networking", "title": "Networking", "modules": 9, "completed": 0}]
+    assert r == [{"key": "networking", "title": "Networking", "modules": 23, "available": 13, "completed": 0}]
     t = analyst_client.get(BASE).json()
-    assert len(t["modules"]) == 9 and t["modules"][0]["key"] == "foundations"
-    m = analyst_client.get(f"{BASE}/foundations").json()
-    assert m["practice"] is None and m["theory_passed"] is False
-    raw = json.dumps(m)
-    assert "correct" not in json.dumps(m["theory"]) and "explanation" not in raw
+    assert [m["num"] for m in t["modules"]] == list(range(1, 24))
+    assert [c["key"] for c in t["categories"]] == ["basics", "ip", "services", "enterprise", "soc"]
+    by = {m["key"]: m for m in t["modules"]}
+    assert {k for k, m in by.items() if m["status"] == "ready"} == {
+        "foundations", "osi-tcpip", "physical-ethernet", "switching", "ipv4-arp", "tcp-udp"}
+    assert by["foundations"]["lessons"] and len(by["foundations"]["lessons"]) == 12
+    assert analyst_client.get(f"{BASE}/subnetting").status_code == 404      # planned: no content yet
     assert analyst_client.get(f"{BASE}/nope").status_code == 404
 
 
-def test_practice_opens_only_after_theory_and_is_graded_on_server(analyst_client, db):
+def test_module_detail_hides_answers_and_locks_lab_and_soc(analyst_client):
+    m = analyst_client.get(f"{BASE}/foundations").json()
+    assert m["lab"] is None and m["soc"] is None and m["lab_open"] is False and m["completed"] is False
+    assert len(m["theory"]) == 12 and m["faq"]
+    raw = json.dumps(m)
+    assert "explanation" not in raw and "model_answer" not in raw and "accept" not in raw
+    assert all("correct" not in q for ls in m["theory"] for q in ls["questions"])
+
+
+def test_full_module_flow_gating_grading_and_xp(analyst_client, db):
     from app.models import XpEntry
-    m = networking.BY_KEY["dhcp"]
-    assert analyst_client.post(f"{BASE}/dhcp/practice", json={"answers": _practice_answers(m)}).status_code == 409
-    assert analyst_client.post(f"{BASE}/dhcp/theory", json={"answers": {"q1": 0}}).status_code == 422
-    bad = analyst_client.post(f"{BASE}/dhcp/theory", json={"answers": _theory_answers(m, right=False)}).json()
+    m = networking.BY_KEY["switching"]
+    key = m.key
+    assert analyst_client.post(f"{BASE}/{key}/lab", json={"answers": _task_answers(m.lab)}).status_code == 409
+
+    first = m.lessons[0]
+    assert analyst_client.post(f"{BASE}/{key}/lessons/{first.key}/check", json={"answers": {"x": 0}}).status_code == 422
+    bad = analyst_client.post(f"{BASE}/{key}/lessons/{first.key}/check", json={"answers": _lesson_answers(first, False)}).json()
     assert bad["passed"] is False and bad["results"][0]["explanation"]
-    assert analyst_client.get(f"{BASE}/dhcp").json()["practice"] is None
-    ok = analyst_client.post(f"{BASE}/dhcp/theory", json={"answers": _theory_answers(m)}).json()
-    assert ok["passed"] is True
+    _pass_lessons(analyst_client, m)
 
-    detail = analyst_client.get(f"{BASE}/dhcp").json()
-    pr = detail["practice"]
-    assert pr and pr["capture"] and pr["packet_tracer"] and pr["real_tools"]
-    assert all("accept" not in t and "expected" not in t and "explanation" not in t for t in pr["tasks"])
+    detail = analyst_client.get(f"{BASE}/{key}").json()
+    assert detail["lab_open"] and detail["lab"]["cli"] == "sw1" and detail["soc"] is None
+    assert all("accept" not in t and "explanation" not in t for t in detail["lab"]["tasks"])
+    assert analyst_client.post(f"{BASE}/{key}/soc", json={"answers": _task_answers(m.soc.tasks),
+                                                         "conclusion": "x" * 30}).status_code == 409
 
-    answers = _practice_answers(m)
-    answers["t1"] = " 192.168.10.5. "          # normalised
-    res = analyst_client.post(f"{BASE}/dhcp/practice", json={"answers": answers}).json()
-    assert res["correct"] == res["total"] and res["passed"] is True
-    wrong = dict(answers, t3="192.168.10.5")
-    res2 = analyst_client.post(f"{BASE}/dhcp/practice", json={"answers": wrong}).json()
-    r3 = next(r for r in res2["results"] if r["id"] == "t3")
-    assert r3["is_correct"] is False and r3["expected"] == "192.168.10.99"
-    assert analyst_client.post(f"{BASE}/dhcp/practice", json={"answers": dict(answers, t2=9)}).status_code == 422
+    answers = _task_answers(m.lab)
+    assert analyst_client.post(f"{BASE}/{key}/lab", json={"answers": dict(list(answers.items())[1:])}).status_code == 422
+    res = analyst_client.post(f"{BASE}/{key}/lab", json={"answers": answers}).json()
+    assert res["passed"] and res["correct"] == res["total"]
 
+    detail = analyst_client.get(f"{BASE}/{key}").json()
+    assert detail["soc"] and "model_answer" not in json.dumps(detail["soc"])
+    assert analyst_client.post(f"{BASE}/{key}/soc", json={"answers": _task_answers(m.soc.tasks), "conclusion": "short"}).status_code == 422
+    soc = analyst_client.post(f"{BASE}/{key}/soc", json={"answers": _task_answers(m.soc.tasks),
+                                                         "conclusion": "Rogue device on Fa0/22; isolate the port and escalate."}).json()
+    assert soc["passed"] and soc["model_answer"] and soc["key_points"]
+
+    detail = analyst_client.get(f"{BASE}/{key}").json()
+    assert detail["completed"] and detail["xp_earned"] == detail["xp_possible"] == progress.xp_possible(m)
+
+    # XP: once each, re-submitting does not add more
+    analyst_client.post(f"{BASE}/{key}/lab", json={"answers": answers})
+    analyst_client.get("/api/performance/me")
+    pts = [e.points for e in db.query(XpEntry).filter(XpEntry.source_type == "network")]
+    assert sum(pts) == progress.xp_possible(m)
     assert analyst_client.get("/api/learning/tracks").json()["items"][0]["completed"] == 1
-    assert db.query(XpEntry).count() == 0   # the track awards no XP
+
+
+def test_packet_tracer_self_marks_are_not_rewarded(analyst_client, db):
+    from app.models import XpEntry
+    pt = networking.BY_KEY["foundations"].lessons[0].pt[0]
+    assert analyst_client.put(f"{BASE}/foundations/pt/{pt.id}", json={"done": True}).json() == {"id": pt.id, "done": True}
+    assert pt.id in analyst_client.get(f"{BASE}/foundations").json()["pt_done"]
+    analyst_client.put(f"{BASE}/foundations/pt/{pt.id}", json={"done": False})
+    assert analyst_client.get(f"{BASE}/foundations").json()["pt_done"] == []
+    assert analyst_client.put(f"{BASE}/foundations/pt/nope", json={"done": True}).status_code == 404
+    analyst_client.get("/api/performance/me")
+    assert db.query(XpEntry).filter(XpEntry.source_type == "network").count() == 0
+
+
+def test_draft_module_flow_without_soc(analyst_client):
+    m = networking.BY_KEY["dhcp"]
+    assert m.status == "draft" and m.soc is None
+    _pass_lessons(analyst_client, m)
+    res = analyst_client.post(f"{BASE}/dhcp/lab", json={"answers": _task_answers(m.lab)}).json()
+    assert res["passed"]
+    assert analyst_client.get(f"{BASE}/dhcp").json()["completed"] is True
 
 
 def test_every_module_is_answerable_and_consistent():
+    ids = Counter()
     for m in networking.MODULES:
-        assert networking.grade_theory(m, _theory_answers(m))["passed"]
-        assert networking.grade_practice(m, _practice_answers(m))["correct"] == len(m.tasks)
-        assert 3 <= len(m.questions) and 3 <= len(m.tasks) and m.packet_tracer and m.real_tools
+        if m.status == "planned":
+            assert not m.lessons and not m.lab
+            continue
+        assert m.lessons and len(m.lab) >= 3
+        for ls in m.lessons:
+            if ls.questions:
+                assert track.grade_lesson(ls, _lesson_answers(ls))["passed"], (m.key, ls.key)
+            for q in ls.questions:
+                assert 0 <= q.correct < len(q.options) and len(set(q.options)) == len(q.options), (m.key, q.id)
+            ids.update(p.id for p in ls.pt)
+        assert track.grade_tasks(m.lab, _task_answers(m.lab))["correct"] == len(m.lab)
+        for t in m.lab + (m.soc.tasks if m.soc else ()):
+            assert t.tool in {"terminal", "capture", "subnet", "evidence", "cli"}, (m.key, t.id)
+            assert (t.kind == "choice" and 0 <= t.correct < len(t.options)) or (t.kind == "text" and t.accept), (m.key, t.id)
+        if m.status == "ready":
+            assert m.soc and m.soc.model_answer and len(m.soc.tasks) >= 3 and m.faq
+            assert track.grade_tasks(m.soc.tasks, _task_answers(m.soc.tasks))["passed"]
+        for p in progress.xp_items(m, {ls.key: object() for ls in m.lessons}, object(), object()):
+            assert len(p["ref"]) <= 40 and re.fullmatch(r"n\d+:[a-z0-9:-]+", p["ref"])
+    assert all(v == 1 for v in ids.values())

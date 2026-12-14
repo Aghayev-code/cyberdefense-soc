@@ -23,6 +23,8 @@ from app.services import scenarios as scenario_svc
 from app.simulation.scenarios import BY_KEY as SCENARIOS
 from app.training import learning
 from app.training import networking
+from app.training.networking import progress as net_progress
+from app.training.networking import track
 
 router = APIRouter(tags=["training"])
 
@@ -198,9 +200,9 @@ def written_covered(key: str, qid: str, body: CoveredBody, user: User = Depends(
 
 # ---------------------------------------------------------------- Learning tracks (Networking)
 
-def _module(key: str):
+def _module(key: str, *, open_only: bool = True):
     m = networking.BY_KEY.get(key)
-    if m is None:
+    if m is None or (open_only and m.status == "planned"):
         raise api_error(404, "not_found", "Module not found.")
     return m
 
@@ -212,90 +214,132 @@ def _track_attempts(db: Session, user: User, module: str | None = None) -> list[
     return list(db.scalars(q.order_by(TrackAttempt.id.desc())))
 
 
-def _module_status(attempts: list[TrackAttempt], key: str) -> dict:
-    mine = [a for a in attempts if a.module == key]
-    th = [a for a in mine if a.part == "theory"]
-    pr = [a for a in mine if a.part == "practice"]
-    best = max(pr, key=lambda a: (a.correct, -a.id), default=None)
-    return {"theory_passed": any(a.passed for a in th), "practice_passed": any(a.passed for a in pr),
-            "practice_best": {"correct": best.correct, "total": best.total} if best else None}
+def _public_status(m, attempts: list[TrackAttempt]) -> dict:
+    st = net_progress.status(m, attempts)
+    earned = sum(x["points"] for x in st.pop("xp"))
+    return {**st, "xp_earned": earned, "xp_possible": net_progress.xp_possible(m)}
 
 
 @router.get("/learning/tracks")
 def list_tracks(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
     attempts = _track_attempts(db, user)
-    done = sum(_module_status(attempts, m.key)["practice_passed"] for m in networking.MODULES)
-    return {"items": [{"key": networking.TRACK, "title": networking.TITLE, "modules": len(networking.MODULES), "completed": done}]}
+    active = [m for m in networking.MODULES if m.status != "planned"]
+    done = sum(net_progress.status(m, attempts)["completed"] for m in active)
+    return {"items": [{"key": networking.TRACK, "title": networking.TITLE, "modules": len(networking.MODULES),
+                       "available": len(active), "completed": done}]}
 
 
 @router.get("/learning/tracks/networking")
 def networking_track(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
     attempts = _track_attempts(db, user)
-    return {"key": networking.TRACK, "title": networking.TITLE, "pass_ratio": networking.PASS_RATIO,
-            "modules": [{**networking.summary(m), **_module_status(attempts, m.key)} for m in networking.MODULES]}
+    return {"key": networking.TRACK, "title": networking.TITLE,
+            "categories": [{"key": k, "title": t} for k, t in networking.CATEGORIES],
+            "modules": [{**track.summary(m), **_public_status(m, attempts)} for m in networking.MODULES]}
 
 
 @router.get("/learning/tracks/networking/{key}")
 def networking_module(key: str, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
     m = _module(key)
     attempts = _track_attempts(db, user, m.key)
-    status = _module_status(attempts, m.key)
-    i = networking.MODULES.index(m)
-    nav = {"previous": networking.MODULES[i - 1].key if i > 0 else None,
-           "next": networking.MODULES[i + 1].key if i + 1 < len(networking.MODULES) else None}
-    return {**networking.summary(m), **status, "nav": nav, "theory": networking.theory(m),
-            # practice opens only after the theory check has been passed
-            "practice": networking.practice(m) if status["theory_passed"] else None,
-            "history": [{"part": a.part, "correct": a.correct, "total": a.total, "passed": a.passed, "created_at": a.created_at}
-                        for a in attempts[:8]]}
+    status = _public_status(m, attempts)
+    active = [x for x in networking.MODULES if x.status != "planned"]
+    i = active.index(m)
+    nav = {"previous": active[i - 1].key if i > 0 else None, "next": active[i + 1].key if i + 1 < len(active) else None}
+    return {**track.summary(m), **status, "nav": nav, "faq": [{"q": q, "a": a} for q, a in m.faq],
+            "theory": track.theory(m),
+            # the lab opens only after every lesson check is passed, the SOC scenario only after the lab
+            "lab": track.lab(m) if status["lab_open"] else None,
+            "soc": track.soc(m) if status["soc_open"] else None,
+            "history": [{"part": a.part, "item": a.item, "correct": a.correct, "total": a.total, "passed": a.passed,
+                         "created_at": a.created_at} for a in attempts if a.part != "pt"][:10]}
 
 
-class TheoryBody(StrictModel):
-    answers: dict[str, int] = Field(max_length=20)
+class LessonCheckBody(StrictModel):
+    answers: dict[str, int] = Field(max_length=30)
 
 
-class PracticeBody(StrictModel):
-    answers: dict[str, int | str] = Field(max_length=20)
+class LabBody(StrictModel):
+    answers: dict[str, int | str] = Field(max_length=30)
 
 
-def _record(db: Session, request: Request, user: User, m, part: str, answers: dict, result: dict) -> None:
-    db.add(TrackAttempt(user_id=user.id, track=networking.TRACK, module=m.key, part=part, answers=answers,
+class SocBody(StrictModel):
+    answers: dict[str, int | str] = Field(max_length=30)
+    conclusion: str = Field(min_length=20, max_length=4000)
+
+
+class PtBody(StrictModel):
+    done: bool
+
+
+def _record(db: Session, request: Request, user: User, m, part: str, item: str, answers: dict, result: dict) -> None:
+    db.add(TrackAttempt(user_id=user.id, track=networking.TRACK, module=m.key, part=part, item=item, answers=answers,
                         correct=result["correct"], total=result["total"], passed=result["passed"]))
     audit.record(db, action=f"learning.track_{part}", outcome="success", request=request, actor=user, target_type="track_module",
-                 target_id=f"{networking.TRACK}:{m.key}", details={"correct": result["correct"], "total": result["total"]})
+                 target_id=f"{networking.TRACK}:{m.key}{':' + item if item else ''}",
+                 details={"correct": result["correct"], "total": result["total"]})
     db.commit()
 
 
-@router.post("/learning/tracks/networking/{key}/theory")
-def networking_theory(key: str, body: TheoryBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
-                      db: Session = Depends(get_db)):
+def _check_tasks(tasks, answers: dict) -> None:
+    err = track.validate_tasks(tasks, answers)
+    if err == "incomplete":
+        raise api_error(422, "incomplete", "Answer every task before submitting.")
+    if err:
+        raise api_error(422, "invalid_answer", "One of the answers is not valid.")
+
+
+@router.post("/learning/tracks/networking/{key}/lessons/{lesson}/check")
+def networking_lesson_check(key: str, lesson: str, body: LessonCheckBody, request: Request,
+                            user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
     m = _module(key)
-    if set(body.answers) != {q.id for q in m.questions}:
-        raise api_error(422, "incomplete_check", "Answer every question before submitting.")
-    if any(not 0 <= body.answers[q.id] < len(q.options) for q in m.questions):
+    ls = next((x for x in m.lessons if x.key == lesson), None)
+    if ls is None or not ls.questions:
+        raise api_error(404, "not_found", "Lesson check not found.")
+    if set(body.answers) != {q.id for q in ls.questions}:
+        raise api_error(422, "incomplete", "Answer every question before submitting.")
+    if any(not 0 <= body.answers[q.id] < len(q.options) for q in ls.questions):
         raise api_error(422, "invalid_answer", "One of the answers is not a valid option.")
-    result = networking.grade_theory(m, body.answers)
-    _record(db, request, user, m, "theory", body.answers, result)
+    result = track.grade_lesson(ls, body.answers)
+    _record(db, request, user, m, "lesson", ls.key, body.answers, result)
     return result
 
 
-@router.post("/learning/tracks/networking/{key}/practice")
-def networking_practice(key: str, body: PracticeBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
-                        db: Session = Depends(get_db)):
+@router.post("/learning/tracks/networking/{key}/lab")
+def networking_lab(key: str, body: LabBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                   db: Session = Depends(get_db)):
     m = _module(key)
-    if not _module_status(_track_attempts(db, user, m.key), m.key)["theory_passed"]:
-        raise api_error(409, "theory_required", "Pass the theory check of this module before the practice.")
-    tasks = {t.id: t for t in m.tasks}
-    if set(body.answers) != set(tasks):
-        raise api_error(422, "incomplete_practice", "Answer every task before submitting.")
-    for tid, a in body.answers.items():
-        t = tasks[tid]
-        bad = (not isinstance(a, int) or not 0 <= a < len(t.options)) if t.kind == "choice" else (not isinstance(a, str) or not 0 < len(a) <= 200)
-        if bad:
-            raise api_error(422, "invalid_answer", f"Answer for task {tid} is not valid.")
-    result = networking.grade_practice(m, body.answers)
-    _record(db, request, user, m, "practice", body.answers, result)
+    if not net_progress.status(m, _track_attempts(db, user, m.key))["lab_open"]:
+        raise api_error(409, "lessons_required", "Pass every lesson check of this module before the lab.")
+    _check_tasks(m.lab, body.answers)
+    result = track.grade_tasks(m.lab, body.answers)
+    _record(db, request, user, m, "lab", "", body.answers, result)
     return result
+
+
+@router.post("/learning/tracks/networking/{key}/soc")
+def networking_soc(key: str, body: SocBody, request: Request, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)),
+                   db: Session = Depends(get_db)):
+    m = _module(key)
+    if not net_progress.status(m, _track_attempts(db, user, m.key))["soc_open"] or m.soc is None:
+        raise api_error(409, "lab_required", "Pass the lab of this module before the SOC scenario.")
+    _check_tasks(m.soc.tasks, body.answers)
+    result = track.grade_tasks(m.soc.tasks, body.answers)
+    _record(db, request, user, m, "soc", "", {**body.answers, "_conclusion": body.conclusion.strip()}, result)
+    # the model answer is shown only now, after the analyst's own conclusion has been submitted
+    return {**result, "model_answer": m.soc.model_answer, "key_points": list(m.soc.key_points)}
+
+
+@router.put("/learning/tracks/networking/{key}/pt/{pt_id}")
+def networking_pt(key: str, pt_id: str, body: PtBody, request: Request,
+                  user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    """Self-reported Packet Tracer progress (done / not done). Not graded and never rewarded with XP."""
+    m = _module(key)
+    if not any(p.id == pt_id for ls in m.lessons for p in ls.pt):
+        raise api_error(404, "not_found", "Packet Tracer task not found.")
+    db.add(TrackAttempt(user_id=user.id, track=networking.TRACK, module=m.key, part="pt", item=pt_id, answers={},
+                        correct=int(body.done), total=1, passed=body.done))
+    db.commit()
+    return {"id": pt_id, "done": body.done}
 
 
 # ---------------------------------------------------------------- Detection Rule Testing Lab

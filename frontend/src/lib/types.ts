@@ -1150,24 +1150,39 @@ export interface DecisionPoint {
 export type ConclusionKey = 'alert_summary' | 'objective' | 'evidence_summary' | 'timeline_findings' | 'related_events' | 'reasoning' | 'next_steps'
 
 // ---- Learning tracks (Networking)
-export interface TrackSummary { key: string; title: string; modules: number; completed: number }
+export interface TrackSummary { key: string; title: string; modules: number; available: number; completed: number }
+
+export type NetModuleStatusKind = 'ready' | 'draft' | 'planned'
 
 export interface NetModuleStatus {
-  theory_passed: boolean
-  practice_passed: boolean
-  practice_best: { correct: number; total: number } | null
+  lessons_passed: boolean
+  lesson_status: Record<string, boolean>
+  lab_open: boolean
+  lab_passed: boolean
+  lab_best: { correct: number; total: number } | null
+  soc_open: boolean
+  soc_passed: boolean
+  soc_best: { correct: number; total: number } | null
+  completed: boolean
+  pt_done: string[]
+  xp_earned: number
+  xp_possible: number
 }
 
 export interface NetModuleSummary extends NetModuleStatus {
   key: string
   num: number
+  category: string
   title: string
   title_az: string
   icon: string
   summary: string
+  status: NetModuleStatusKind
   lessons: { key: string; title: string }[]
   questions: number
-  tasks: number
+  pt_tasks: number
+  lab_tasks: number
+  soc_tasks: number
 }
 
 export interface NetPacket {
@@ -1181,7 +1196,7 @@ export interface NetPacket {
   layers: { name: string; lines: string[] }[]
 }
 
-export type NetTool = 'terminal' | 'capture' | 'subnet' | 'evidence'
+export type NetTool = 'terminal' | 'capture' | 'subnet' | 'evidence' | 'cli'
 
 export interface NetTask {
   id: string
@@ -1193,33 +1208,78 @@ export interface NetTask {
   options: string[]
 }
 
-export interface NetModuleDetail extends NetModuleSummary {
-  nav: { previous: string | null; next: string | null }
-  theory: {
-    lessons: { key: string; title: string; sections: { heading: string; body: string; simple: string; example: string }[] }[]
-    questions: { id: string; text: string; options: string[] }[]
-    pass_mark: number
-  }
-  practice: {
-    tasks: NetTask[]
-    packet_tracer: string[]
-    real_tools: { tool: string; command: string; shows: string }[]
-    capture: NetPacket[]
-    platform: { label: string; path: string }[]
-  } | null
-  history: { part: 'theory' | 'practice'; correct: number; total: number; passed: boolean; created_at: string }[]
+export interface NetSection {
+  heading: string
+  body: string
+  simple: string
+  example: string
+  table: string[][]
+  code: string
+  note: string
+  note_kind: 'tip' | 'warn' | 'soc' | 'pt'
 }
 
-export interface NetTheoryResult {
+export interface NetPTLab {
+  id: string
+  title: string
+  mode: 'ok' | 'lim' | 'no'
+  note: string
+  expected: string
+  steps: { kind: 'do' | 'cmd' | 'sim' | 'look' | 'check' | 'site'; text: string }[]
+}
+
+export interface NetLesson {
+  key: string
+  title: string
+  short: string
+  sections: NetSection[]
+  questions: { id: string; text: string; options: string[] }[]
+  pass_mark: number
+  pt: NetPTLab[]
+}
+
+export interface NetLab {
+  tasks: NetTask[]
+  pass_mark: number
+  real_tools: { tool: string; command: string; shows: string }[]
+  capture: NetPacket[]
+  cli: string
+  platform: { label: string; path: string }[]
+}
+
+export interface NetSoc {
+  title: string
+  brief: string
+  evidence: { label: string; text: string }[]
+  tasks: NetTask[]
+  pass_mark: number
+  conclusion: string
+}
+
+export interface NetModuleDetail extends NetModuleSummary {
+  nav: { previous: string | null; next: string | null }
+  faq: { q: string; a: string }[]
+  theory: NetLesson[]
+  lab: NetLab | null
+  soc: NetSoc | null
+  history: { part: string; item: string; correct: number; total: number; passed: boolean; created_at: string }[]
+}
+
+export interface NetLessonResult {
   correct: number
   total: number
   passed: boolean
   results: { id: string; chosen: number | null; correct_option: number; is_correct: boolean; explanation: string }[]
 }
 
-export interface NetPracticeResult {
+export interface NetTaskResult {
   correct: number
   total: number
   passed: boolean
   results: { id: string; given: string | number | null; is_correct: boolean; expected: string; correct_option: number | null; explanation: string }[]
+}
+
+export interface NetSocResult extends NetTaskResult {
+  model_answer: string
+  key_points: string[]
 }

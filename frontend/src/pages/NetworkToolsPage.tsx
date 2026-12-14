@@ -1,6 +1,6 @@
 import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { LabTerminal, SubnetCalculator } from '../components/networking/LabTools'
+import { CiscoCli, LabTerminal, SubnetCalculator } from '../components/networking/LabTools'
 import { Callout } from '../components/ui/Callout'
 
 const GUIDES: { tool: string; what: string; steps: string[]; link?: { label: string; href: string } }[] = [
@@ -54,7 +54,7 @@ export function NetworkToolsPage() {
         <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / <Link to="/learning/networking" className="hover:text-fg">Networking</Link> / Tools</p>
         <h2 className="text-xl font-semibold">Network lab tools</h2>
         <p className="mt-1 max-w-3xl text-sm text-fg-muted" lang="az">
-          Brauzerdə işləyən alətlər (terminal, subnet kalkulyatoru; capture-lar modulların praktikasında) sintetik lab şəbəkəsi üzərində simulyasiyadır —
+          Brauzerdə işləyən alətlər (terminal, Cisco CLI, subnet kalkulyatoru; capture-lar modulların praktikasında) sintetik lab şəbəkəsi üzərində simulyasiyadır —
           heç bir real sistemə sorğu getmir. Packet Tracer, Wireshark və Nmap-i isə öz kompüterinizdə quraşdırıb təlimatla işlədirsiniz.
         </p>
       </div>
@@ -77,6 +77,16 @@ export function NetworkToolsPage() {
           <SubnetCalculator />
         </section>
       </div>
+
+      <section aria-labelledby="cli-h" className="space-y-2">
+        <h3 id="cli-h" className="text-sm font-semibold">Cisco CLI — SW1</h3>
+        <CiscoCli />
+        <p className="text-xs text-fg-muted" lang="az">
+          Lab switch-i SW1 (Catalyst 2960 simulyasiyası). Sınayın: <code>show interfaces status</code>, <code>show mac address-table</code>,
+          <code> show ip interface brief</code>, <code>show port-security interface fa0/5</code>, <code>conf t</code> → <code>interface fa0/8</code> →
+          <code> no shutdown</code> → <code>end</code>. Qısaltmalar işləyir (<code>sh ip int br</code>); <code>?</code> əmrləri göstərir.
+        </p>
+      </section>
 
       <section aria-labelledby="real-tools" className="space-y-2" lang="az">
         <h3 id="real-tools" className="flex items-center gap-1.5 text-sm font-semibold"><ShieldAlert className="size-4 text-fg-subtle" aria-hidden /> Real alətlər — öz kompüterinizdə</h3>

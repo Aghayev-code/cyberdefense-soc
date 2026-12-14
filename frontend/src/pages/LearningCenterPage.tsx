@@ -66,7 +66,7 @@ export function LearningCenterPage() {
                 <Link key={t.key} to={`/learning/${t.key}`} className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:border-accent">
                   <Network className="size-4 text-accent" aria-hidden />
                   <span className="font-medium">{t.title}</span>
-                  <span className="text-xs tabular-nums text-fg-subtle">{t.completed}/{t.modules} modules</span>
+                  <span className="text-xs tabular-nums text-fg-subtle">{t.completed}/{t.available} modules</span>
                 </Link>
               ))}
             </nav>

@@ -255,9 +255,10 @@ const ENTRIES: Entry[] = [
   {
     match: starts('/learning/networking/tools'),
     title: 'Şəbəkə lab alətləri',
-    what: 'Brauzerdə işləyən lab terminalı və subnet kalkulyatoru (sintetik şəbəkə, real sistemə sorğu getmir), həmçinin Cisco Packet Tracer, Wireshark və Nmap üçün öz kompüterinizdə addım-addım təlimat.',
+    what: 'Brauzerdə işləyən lab terminalı, SW1 switch-inin Cisco CLI simulyatoru və subnet kalkulyatoru (sintetik şəbəkə, real sistemə sorğu getmir), həmçinin Cisco Packet Tracer, Wireshark və Nmap üçün öz kompüterinizdə addım-addım təlimat.',
     steps: [
-      'Terminalda "help" yazın, sonra ipconfig /all, ping, tracert, nslookup əmrlərini sınayın.',
+      'Terminalda "help" yazın, sonra ipconfig /all, ping, tracert, nslookup, netstat -ano əmrlərini sınayın.',
+      'Cisco CLI-də "?" yazın, sonra show interfaces status, show mac address-table və conf t → interface → no shutdown sınayın.',
       'Subnet kalkulyatoruna IP/prefix yazıb şəbəkə, broadcast və host sayını görün.',
       'Real alətləri yalnız öz şəbəkənizdə işlədin.',
     ],
@@ -266,19 +267,20 @@ const ENTRIES: Entry[] = [
   {
     match: detail('/learning/networking/'),
     title: 'Networking modulu',
-    what: 'Hər modulun iki hissəsi var: "Theory" — qısa dərslər və sual; "Practice" — lab terminalı, Wireshark üslubunda capture, Packet Tracer tapşırığı və SOC alətləri. Praktika nəzəriyyəni keçəndən sonra açılır.',
+    what: 'Hər modulun beş hissəsi var: "Theory" — alt başlıqlar, cədvəllər və Cisco Packet Tracer tapşırıqları; "Knowledge check" — hər alt başlığın öz sualları; "Practical lab" — terminal, Cisco CLI, Wireshark üslubunda capture və subnet kalkulyatoru ilə tapşırıqlar; "SOC scenario" — sübutlara baxıb insidenti araşdırmaq; "Completion" — nəticə və XP.',
     steps: [
-      'Dərsləri bir-bir oxuyun ("Next lesson"), sonra "Theory check" suallarını cavablayın.',
-      'Keçəndən sonra "Practice" tabında tapşırıqların cavabını alətlərdə tapıb yazın.',
-      'Düzgün cavablar yalnız göndərəndən sonra göstərilir. Bu bölmə XP vermir.',
+      'Soldakı siyahıdan alt başlıqları bir-bir oxuyun; Packet Tracer tapşırığını edəndən sonra özünüz "done" qeyd edin (XP vermir).',
+      'Hər alt başlığın bilik yoxlamasını keçin. Hamısı keçiləndə lab açılır.',
+      'Labda cavabı alətlərdə tapıb yazın. Lab keçiləndə SOC ssenarisi açılır: sualları cavablayın və öz nəticənizi yazın.',
+      'Düzgün cavablar və mentorun nümunə cavabı yalnız göndərəndən sonra göstərilir. XP hər yoxlama, lab və SOC üçün bir dəfə verilir.',
     ],
     terms: [T.ip],
   },
   {
     match: starts('/learning/networking'),
     title: 'Networking',
-    what: 'Şəbəkənin əsasları 9 modulda: IP/MAC, switch, routing, DHCP, DNS, ev routeri, e-poçt, FTP və VLAN. Modullar ardıcıl gedir, amma istədiyinizi aça bilərsiniz.',
-    steps: ['1-ci moduldan başlayın.', 'Hər modulda əvvəl nəzəriyyə, sonra praktika.', '"Network lab tools" düyməsi ilə alətləri ayrıca açın.'],
+    what: 'Şəbəkə yol xəritəsi: 5 bölmədə 23 modul — əsaslar, IP və routing, şəbəkə xidmətləri, şirkət şəbəkəsi, təhlükəsizlik və SOC. "Short version" nişanlı modullar qısa versiyadır, "Hazırlanır" nişanlılar hələ açılmayıb.',
+    steps: ['1-ci moduldan başlayın.', 'Hər modulda: nəzəriyyə → bilik yoxlaması → lab → SOC ssenarisi → tamamlanma.', '"Network lab tools" düyməsi ilə alətləri ayrıca açın.'],
     terms: [T.ip],
   },
   {

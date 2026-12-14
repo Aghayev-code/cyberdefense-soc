@@ -1,17 +1,65 @@
-import { BookOpen, CheckCircle2, FlaskConical, Lock, Wrench } from 'lucide-react'
+import { CheckCircle2, Clock, FlaskConical, Lock, ShieldAlert, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Callout } from '../components/ui/Callout'
 import { Spinner } from '../components/ui/Spinner'
 import { api } from '../lib/api'
+import { cn } from '../lib/cn'
 import type { NetModuleSummary } from '../lib/types'
 
+function StatusBadge({ m }: { m: NetModuleSummary }) {
+  if (m.status === 'planned') return <Badge><Clock className="size-3" aria-hidden /> Hazırlanır</Badge>
+  if (m.completed) return <Badge tone="success"><CheckCircle2 className="size-3" aria-hidden /> Completed</Badge>
+  if (m.soc_open) return <Badge tone="accent">SOC scenario open</Badge>
+  if (m.lab_open) return <Badge tone="accent">Lab open</Badge>
+  const passed = Object.values(m.lesson_status).filter(Boolean).length
+  return passed > 0 ? <Badge tone="accent">{passed}/{m.lessons.length} lessons</Badge> : <Badge>Not started</Badge>
+}
+
+function ModuleCard({ m }: { m: NetModuleSummary }) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-mono text-[11px] text-fg-subtle"><span aria-hidden className="mr-1 text-base">{m.icon}</span>{String(m.num).padStart(2, '0')}</span>
+        <div className="flex flex-wrap justify-end gap-1">
+          {m.status === 'draft' && <Badge tone="warning">Short version</Badge>}
+          <StatusBadge m={m} />
+        </div>
+      </div>
+      <h3 className="mt-1 text-sm font-semibold">{m.title}</h3>
+      <p className="text-xs text-fg-subtle">{m.title_az}</p>
+      <p className="mt-2 flex-1 text-xs leading-relaxed text-fg-muted" lang="az">{m.summary}</p>
+      {m.status !== 'planned' && (
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
+          <span className={m.lessons_passed ? 'text-emerald-300' : ''}>{m.lessons.length} lessons · {m.questions} questions</span>
+          {m.pt_tasks > 0 && <span>{m.pt_tasks} Packet Tracer</span>}
+          <span className={m.lab_passed ? 'text-emerald-300' : ''}>
+            {m.lab_open ? <FlaskConical className="mr-1 inline size-3" aria-hidden /> : <Lock className="mr-1 inline size-3" aria-hidden />}
+            Lab · {m.lab_tasks} tasks{m.lab_best && ` · best ${m.lab_best.correct}/${m.lab_best.total}`}
+          </span>
+          {m.soc_tasks > 0 && (
+            <span className={m.soc_passed ? 'text-emerald-300' : ''}><ShieldAlert className="mr-1 inline size-3" aria-hidden />SOC · {m.soc_tasks} tasks</span>
+          )}
+          <span className="tabular-nums">XP {m.xp_earned}/{m.xp_possible}</span>
+        </div>
+      )}
+    </>
+  )
+  const cls = 'flex h-full flex-col rounded-lg border bg-surface p-4'
+  return m.status === 'planned'
+    ? <div className={cn(cls, 'border-dashed border-line opacity-70')} aria-disabled="true">{body}</div>
+    : <Link to={`/learning/networking/${m.key}`} className={cn(cls, 'border-line transition-colors hover:border-accent')}>{body}</Link>
+}
+
 export function NetworkingTrackPage() {
-  const [mods, setMods] = useState<NetModuleSummary[] | null>(null)
+  const [data, setData] = useState<{ categories: { key: string; title: string }[]; modules: NetModuleSummary[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => { api.networking().then((r) => setMods(r.modules), (e: Error) => setError(e.message)) }, [])
-  const done = mods?.filter((m) => m.practice_passed).length ?? 0
+  useEffect(() => { api.networking().then(setData, (e: Error) => setError(e.message)) }, [])
+  const mods = data?.modules ?? []
+  const active = mods.filter((m) => m.status !== 'planned')
+  const done = active.filter((m) => m.completed).length
+  const xp = active.reduce((a, m) => a + m.xp_earned, 0)
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 px-6 py-6">
@@ -24,45 +72,36 @@ export function NetworkingTrackPage() {
           </Link>
         </div>
         <p className="mt-1 max-w-3xl text-sm text-fg-muted" lang="az">
-          Şəbəkənin əsasları 9 modulda. Hər modulun iki hissəsi var: əvvəl qısa nəzəriyyə və sual, sonra praktika — lab terminalı,
-          Wireshark üslubunda paket capture, subnet kalkulyatoru, Cisco Packet Tracer tapşırıqları və CyberDefense-dəki uyğun yerlər.
+          Şəbəkə yol xəritəsi: 5 bölmədə 23 modul. Hər modulun beş hissəsi var — nəzəriyyə (alt başlıqlar və Cisco Packet Tracer
+          tapşırıqları), hər alt başlığın bilik yoxlaması, praktiki lab (terminal, Wireshark üslubunda capture, Cisco CLI, subnet
+          kalkulyatoru), SOC ssenarisi və tamamlanma. Lab bütün bilik yoxlamaları keçildikdən, SOC ssenarisi isə lab keçildikdən sonra açılır.
         </p>
       </div>
       {error && <Callout tone="error">{error}</Callout>}
-      {!mods ? <div className="flex justify-center p-10"><Spinner /></div> : (
+      {!data ? <div className="flex justify-center p-10"><Spinner /></div> : (
         <>
           <div className="rounded-lg border border-line bg-surface px-5 py-4">
-            <div className="flex justify-between text-xs text-fg-muted"><span>Modules completed (theory + practice)</span><span className="tabular-nums">{done} / {mods.length}</span></div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Modules completed" aria-valuenow={Math.round((done / mods.length) * 100)} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-accent" style={{ width: `${(done / mods.length) * 100}%` }} />
+            <div className="flex justify-between text-xs text-fg-muted">
+              <span>Modules completed ({active.length} of {mods.length} available now) · {xp} XP earned</span>
+              <span className="tabular-nums">{done} / {active.length}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Modules completed"
+              aria-valuenow={active.length ? Math.round((done / active.length) * 100) : 0} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-accent" style={{ width: `${active.length ? (done / active.length) * 100 : 0}%` }} />
             </div>
           </div>
-          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {mods.map((m) => (
-              <li key={m.key}>
-                <Link to={`/learning/networking/${m.key}`} className="flex h-full flex-col rounded-lg border border-line bg-surface p-4 transition-colors hover:border-accent">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-[11px] text-fg-subtle"><span aria-hidden className="mr-1 text-base">{m.icon}</span>{String(m.num).padStart(2, '0')}</span>
-                    {m.practice_passed ? <Badge tone="success"><CheckCircle2 className="size-3" aria-hidden /> Completed</Badge>
-                      : m.theory_passed ? <Badge tone="accent">Practice open</Badge> : <Badge>Not started</Badge>}
-                  </div>
-                  <h3 className="mt-1 text-sm font-semibold">{m.title}</h3>
-                  <p className="text-xs text-fg-subtle">{m.title_az}</p>
-                  <p className="mt-2 flex-1 text-xs leading-relaxed text-fg-muted" lang="az">{m.summary}</p>
-                  <ul className="mt-2 flex flex-wrap gap-1" aria-label="Lessons" lang="az">
-                    {m.lessons.map((l) => <li key={l.key} className="rounded border border-line px-1.5 py-0.5 text-[11px] text-fg-muted">{l.title}</li>)}
-                  </ul>
-                  <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-fg-subtle">
-                    <span className={m.theory_passed ? 'text-emerald-300' : ''}><BookOpen className="mr-1 inline size-3" aria-hidden />Theory · {m.questions} questions</span>
-                    <span className={m.practice_passed ? 'text-emerald-300' : ''}>
-                      {m.theory_passed ? <FlaskConical className="mr-1 inline size-3" aria-hidden /> : <Lock className="mr-1 inline size-3" aria-hidden />}
-                      Practice · {m.tasks} tasks{m.practice_best && ` · best ${m.practice_best.correct}/${m.practice_best.total}`}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ol>
+          {data.categories.map((c) => {
+            const list = mods.filter((m) => m.category === c.key)
+            if (!list.length) return null
+            return (
+              <section key={c.key} aria-labelledby={`cat-${c.key}`} className="space-y-2">
+                <h3 id={`cat-${c.key}`} lang="az" className="text-sm font-semibold text-fg-muted">{c.title}</h3>
+                <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {list.map((m) => <li key={m.key}><ModuleCard m={m} /></li>)}
+                </ol>
+              </section>
+            )
+          })}
         </>
       )}
     </div>

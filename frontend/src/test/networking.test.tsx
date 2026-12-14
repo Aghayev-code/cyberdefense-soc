@@ -2,8 +2,9 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { compileFilter, subnet } from '../components/networking/netlib'
+import { initialCli, runCli } from '../components/networking/cliEngine'
 import { initialState, run } from '../components/networking/terminalEngine'
-import type { NetModuleDetail, NetPacket } from '../lib/types'
+import type { NetLesson, NetModuleDetail, NetPacket } from '../lib/types'
 import { makeUser, mockFetch, renderApp } from './utils'
 
 const JUNIOR = makeUser({ permissions: ['events:read', 'alerts:read', 'training:access', 'profile:manage_own'] })
@@ -68,27 +69,92 @@ describe('network lab engine', () => {
   })
 })
 
-const MOD: NetModuleDetail = {
-  key: 'foundations', num: 1, title: 'Network Foundations', title_az: 'Şəbəkənin əsasları', icon: '🌐', summary: 'IP, MAC, port',
-  lessons: [{ key: 'net', title: 'Şəbəkə nədir' }, { key: 'addr', title: 'Ünvanlar' }], questions: 2, tasks: 2,
-  theory_passed: false, practice_passed: false, practice_best: null, nav: { previous: null, next: 'switching' },
-  theory: {
-    lessons: [
-      { key: 'net', title: 'Şəbəkə nədir', sections: [{ heading: 'LAN', body: 'Yerli şəbəkə', simple: 'Bir binadakı cihazlar', example: 'Ev Wi-Fi-ı' }] },
-      { key: 'addr', title: 'Ünvanlar', sections: [{ heading: 'IP və MAC', body: 'IP məntiqi, MAC fizikidir', simple: 'IP — küçə ünvanı', example: 'Poçt' }] },
-    ],
-    questions: [{ id: 'q1', text: 'MAC neçə bitdir?', options: ['32', '48'] }, { id: 'q2', text: 'Gateway nədir?', options: ['Çıxış qapısı', 'Printer'] }],
-    pass_mark: 2,
-  },
-  practice: null, history: [],
+describe('lab simulators answer every lab task (answer key mirrors the backend)', () => {
+  const term = (cmds: string[]) => {
+    let s = initialState()
+    const all: string[] = []
+    for (const c of cmds) { const [o, n] = run(c, s); s = n; if (o !== 'clear') all.push(...o) }
+    return all.join('\n')
+  }
+  const cli = (cmds: string[]) => {
+    let s = initialCli()
+    const all: string[] = []
+    for (const c of cmds) { const [o, n] = runCli(c, s); s = n; all.push(...o) }
+    return { text: all.join('\n'), last: runCli(cmds[cmds.length - 1]!, s)[0].join('\n') }
+  }
+  // [commands, text that must be in the output] for terminal tasks of modules 1, 2, 5, 8 and the draft modules
+  const TERMINAL: [string[], RegExp][] = [
+    [['ipconfig'], /IPv4 Address[ .]*: 192\.168\.10\.25/], [['ipconfig'], /Default Gateway[ .]*: 192\.168\.10\.1/],
+    [['ipconfig /all'], /Physical Address[ .]*: 00-1A-2B-3C-4D-25/i], [['ipconfig /all'], /DNS Servers[ .]*: 192\.168\.10\.53/],
+    [['ipconfig /all'], /DHCP Server[ .]*: 192\.168\.10\.5/], [['ipconfig'], /Subnet Mask[ .]*: 255\.255\.255\.0/],
+    [['nslookup intranet.netlab.local'], /192\.168\.20\.80/], [['ping 192.168.20.80'], /TTL=63/], [['ping 192.168.20.25'], /TTL=63/],
+    [['ping 192.168.10.1', 'arp -a'], /192\.168\.10\.1\s+00-0c-29-aa-10-01/], [['tracert 192.168.20.80'], /^\s*1\s.*192\.168\.10\.1/m],
+    [['tracert www.example.com'], /^\s*4\s/m], [['tracert 203.0.113.10'], /198\.51\.100\.1/],
+    [['netstat -ano'], /0\.0\.0\.0:4444\s+0\.0\.0\.0:0\s+LISTENING\s+6120/], [['netstat'], /203\.0\.113\.10/],
+    [['nmap -sn 192.168.20.0/24'], /4 hosts up/], [['nmap 192.168.20.25'], /143\/tcp\s+open/],
+    [['nslookup -type=mx netlab.local'], /mail\.netlab\.local/],
+  ]
+  it.each(TERMINAL)('terminal %j', (cmds, re) => { expect(term(cmds)).toMatch(re) })
+
+  it('SW1 CLI shows what the module 3 and 4 lab tasks ask for', () => {
+    expect(cli(['show interfaces fa0/10']).text).toMatch(/Half-duplex, 10Mb\/s[\s\S]*37 late collision/)
+    expect(cli(['show interfaces fa0/10']).text).toMatch(/112 CRC/)
+    const st = cli(['show interfaces status']).text
+    expect(st).toMatch(/^Gi0\/1 .*connected\s+1\s+a-full\s+a-1000/m)
+    expect(st).toMatch(/^Fa0\/7 .*notconnect/m)
+    expect(st).toMatch(/^Fa0\/5 .*err-disabled/m)
+    const mac = cli(['sh mac address-table']).text
+    expect(mac).toMatch(/001a\.2b3c\.4d25\s+DYNAMIC\s+Fa0\/1$/m)
+    expect(mac).toMatch(/b827\.eb12\.3456\s+DYNAMIC\s+Fa0\/22$/m)
+    expect(cli(['show mac address-table address 000c.29aa.1001']).text).toMatch(/Gi0\/1/)
+    expect(cli(['show port-security interface fa0/5']).text).toMatch(/Last Source Address:Vlan\s+: 00e0\.f7a1\.33c2:1/)
+    expect(cli(['show ip interface brief']).text).toMatch(/FastEthernet0\/8\s+unassigned\s+YES unset\s+administratively down/)
+    expect(cli(['conf t', 'int fa0/8', 'no shut', 'end', 'sh ip int br']).last).toMatch(/FastEthernet0\/8\s+unassigned\s+YES unset\s+up\s+up/)
+  })
+
+  it('SW1 CLI follows IOS modes, abbreviations and the err-disabled recovery', () => {
+    expect(cli(['conf t', 'int fa0/5', 'no shut']).text).toMatch(/err-disabled/)
+    expect(cli(['conf t', 'int fa0/5', 'shut', 'no shut', 'do show interfaces status']).last).toMatch(/^Fa0\/5 .*connected/m)
+    expect(cli(['conf t', 'int g0/1', 'end', 'show interfaces fa0/10']).text).not.toMatch(/Invalid/)
+    expect(cli(['conf t', 'int fa0/10', 'duplex auto', 'speed auto', 'end', 'show interfaces fa0/10']).last).toMatch(/Full-duplex, 100Mb\/s/)
+    expect(cli(['show']).text).toMatch(/Incomplete command/)
+    expect(cli(['shutdown']).text).toMatch(/Invalid input/)
+    expect(cli(['show interfaces fa0/99']).text).toMatch(/Invalid input/)
+    expect(cli(['clear mac address-table dynamic', 'show mac address-table']).last).not.toMatch(/b827\.eb12\.3456/)
+  })
+})
+
+const LESSON = (key: string, title: string, extra: Partial<NetLesson> = {}): NetLesson => ({
+  key, title, short: `${title} qısa`, pass_mark: 1, pt: [],
+  sections: [{ heading: `${title} başlıq`, body: `${title} mətn\n• bənd bir`, simple: `${title} sadə`, example: '', table: [], code: '', note: '', note_kind: 'tip' }],
+  questions: [{ id: 'q1', text: `${title} sual?`, options: ['Bəli', 'Xeyr'] }], ...extra,
+})
+const STATUS = {
+  lessons_passed: false, lesson_status: { net: false, addr: false }, lab_open: false, lab_passed: false, lab_best: null, soc_open: false,
+  soc_passed: false, soc_best: null, completed: false, pt_done: [] as string[], xp_earned: 0, xp_possible: 110,
 }
-const PRACTICE: NonNullable<NetModuleDetail['practice']> = {
-  tasks: [
-    { id: 't1', tool: 'terminal', kind: 'text', prompt: 'Default gateway nədir?', hint: 'ipconfig', evidence: '', options: [] },
-    { id: 't2', tool: 'evidence', kind: 'choice', prompt: 'Səbəb nədir?', hint: '', evidence: 'Event ID 4199 — address conflict', options: ['Kabel', 'IP konflikti'] },
+const MOD: NetModuleDetail = {
+  key: 'foundations', num: 1, category: 'basics', title: 'Network Foundations', title_az: 'Şəbəkə əsasları', icon: '🌐', summary: 'IP, MAC, port',
+  status: 'ready', lessons: [{ key: 'net', title: 'Şəbəkə nədir' }, { key: 'addr', title: 'Ünvanlar' }], questions: 2, pt_tasks: 1, lab_tasks: 2, soc_tasks: 1,
+  ...STATUS, nav: { previous: null, next: 'osi-tcpip' }, faq: [{ q: 'LAN nədir?', a: 'Yerli şəbəkə.' }],
+  theory: [
+    LESSON('net', 'Şəbəkə nədir', { pt: [{ id: 't1-a', title: 'İlk şəbəkə', mode: 'ok', note: '', expected: 'Ping uğurlu olur', steps: [{ kind: 'do', text: '2 PC və switch qoyun' }, { kind: 'cmd', text: 'ping 192.168.1.11' }] }] }),
+    LESSON('addr', 'Ünvanlar', { sections: [{ heading: 'IP və MAC', body: 'IP məntiqi', simple: 'IP — küçə ünvanı', example: 'Poçt', table: [['Ünvan', 'Qat'], ['MAC', '2']], code: 'ipconfig /all', note: 'Diqqətli olun', note_kind: 'warn' }] }),
   ],
-  packet_tracer: ['2 PC və switch qoyun'], real_tools: [{ tool: 'CMD', command: 'ipconfig /all', shows: 'IP konfiqurasiyası' }],
-  capture: [], platform: [{ label: 'Log Explorer', path: '/logs' }],
+  lab: null, soc: null, history: [],
+}
+const LAB: NonNullable<NetModuleDetail['lab']> = {
+  tasks: [
+    { id: 'l1', tool: 'terminal', kind: 'text', prompt: 'Default gateway nədir?', hint: 'ipconfig', evidence: '', options: [] },
+    { id: 'l2', tool: 'cli', kind: 'text', prompt: 'Fa0/7 statusu?', hint: 'show interfaces status', evidence: '', options: [] },
+  ],
+  pass_mark: 2, real_tools: [{ tool: 'CMD', command: 'ipconfig /all', shows: 'IP konfiqurasiyası' }], capture: [], cli: 'sw1',
+  platform: [{ label: 'Log Explorer', path: '/logs' }],
+}
+const SOC: NonNullable<NetModuleDetail['soc']> = {
+  title: 'Incident #1', brief: 'Səhər PC-A işləmir.', evidence: [{ label: 'System log', text: 'Event ID 4199 — address conflict' }],
+  tasks: [{ id: 's1', tool: 'evidence', kind: 'choice', prompt: 'Səbəb nədir?', hint: '', evidence: '', options: ['Kabel', 'IP konflikti'] }],
+  pass_mark: 1, conclusion: 'Qısa nəticə yazın.',
 }
 
 describe('Networking track pages', () => {
@@ -96,68 +162,106 @@ describe('Networking track pages', () => {
     routes((url) => {
       if (url.endsWith('/learning/topics')) return { status: 200, body: { pass_ratio: 0.8, xp_per_topic: 20, items: [] } }
       if (url.endsWith('/scenarios')) return { status: 200, body: { items: [] } }
-      if (url.endsWith('/learning/tracks')) return { status: 200, body: { items: [{ key: 'networking', title: 'Networking', modules: 9, completed: 2 }] } }
+      if (url.endsWith('/learning/tracks')) return { status: 200, body: { items: [{ key: 'networking', title: 'Networking', modules: 23, available: 13, completed: 2 }] } }
       return null
     })
     renderApp('/learning')
     const nav = await screen.findByRole('navigation', { name: 'Learning tracks' })
     const link = within(nav).getByRole('link', { name: /Networking/ })
     expect(link).toHaveAttribute('href', '/learning/networking')
-    expect(link).toHaveTextContent('2/9 modules')
+    expect(link).toHaveTextContent('2/13 modules')
   })
 
-  it('walks theory lessons, locks practice until the theory check passes, then grades the practice on the server', async () => {
-    let passed = false
-    let practiceBody: unknown = null
+  it('groups the roadmap by category and keeps planned modules unclickable', async () => {
+    const summary = (key: string, num: number, category: string, status: 'ready' | 'planned') => ({
+      ...MOD, key, num, category, status, title: `Module ${num}`, lessons: status === 'planned' ? [] : MOD.lessons,
+    })
+    routes((url) => url.endsWith('/learning/tracks/networking') ? { status: 200, body: {
+      key: 'networking', title: 'Networking', categories: [{ key: 'basics', title: 'I. Əsaslar' }, { key: 'ip', title: 'II. IP və Routing' }],
+      modules: [summary('foundations', 1, 'basics', 'ready'), summary('subnetting', 6, 'ip', 'planned')] } } : null)
+    renderApp('/learning/networking')
+    expect(await screen.findByRole('heading', { name: 'I. Əsaslar' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Module 1/ })).toHaveAttribute('href', '/learning/networking/foundations')
+    expect(screen.queryByRole('link', { name: /Module 6/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Hazırlanır')).toBeInTheDocument()
+  })
+
+  it('walks lessons, checks each lesson on the server, unlocks the lab and then the SOC scenario', async () => {
+    let state: NetModuleDetail = MOD
+    const calls: { url: string; body: unknown }[] = []
     routes((url, init) => {
-      if (url.endsWith('/networking/foundations/theory') && init?.method === 'POST') {
-        passed = true
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      if (init?.method === 'POST' || init?.method === 'PUT') calls.push({ url, body })
+      if (url.endsWith('/pt/t1-a') && init?.method === 'PUT') { state = { ...state, pt_done: body.done ? ['t1-a'] : [] }; return { status: 200, body: { id: 't1-a', done: body.done } } }
+      const m = /lessons\/(\w+)\/check$/.exec(url)
+      if (m && init?.method === 'POST') {
+        const ls = { ...state.lesson_status, [m[1]!]: true }
+        const all = Object.values(ls).every(Boolean)
+        state = { ...state, lesson_status: ls, lessons_passed: all, lab_open: all, lab: all ? LAB : null }
+        return { status: 200, body: { correct: 1, total: 1, passed: true, results: [{ id: 'q1', chosen: 0, correct_option: 0, is_correct: true, explanation: `${m[1]} izah` }] } }
+      }
+      if (url.endsWith('/foundations/lab') && init?.method === 'POST') {
+        state = { ...state, lab_passed: true, soc_open: true, soc: SOC, xp_earned: 50 }
         return { status: 200, body: { correct: 2, total: 2, passed: true, results: [
-          { id: 'q1', chosen: 1, correct_option: 1, is_correct: true, explanation: 'MAC 48 bitdir.' },
-          { id: 'q2', chosen: 0, correct_option: 0, is_correct: true, explanation: 'Gateway çıxış qapısıdır.' }] } }
+          { id: 'l1', given: '192.168.10.1', is_correct: true, expected: '192.168.10.1', correct_option: null, explanation: 'ipconfig göstərir.' },
+          { id: 'l2', given: 'notconnect', is_correct: true, expected: 'notconnect', correct_option: null, explanation: 'Kabel yoxdur.' }] } }
       }
-      if (url.endsWith('/networking/foundations/practice') && init?.method === 'POST') {
-        practiceBody = JSON.parse(String(init.body))
-        return { status: 200, body: { correct: 1, total: 2, passed: false, results: [
-          { id: 't1', given: '192.168.10.1', is_correct: true, expected: '192.168.10.1', correct_option: null, explanation: 'ipconfig göstərir.' },
-          { id: 't2', given: 0, is_correct: false, expected: 'IP konflikti', correct_option: 1, explanation: '4199 IP konfliktidir.' }] } }
+      if (url.endsWith('/foundations/soc') && init?.method === 'POST') {
+        state = { ...state, soc_passed: true, completed: true, xp_earned: 110 }
+        return { status: 200, body: { correct: 0, total: 1, passed: true, model_answer: 'Mentor: IP konflikti.', key_points: ['DHCP rezervasiyası'],
+          results: [{ id: 's1', given: 0, is_correct: false, expected: 'IP konflikti', correct_option: 1, explanation: '4199 IP konfliktidir.' }] } }
       }
-      if (url.endsWith('/learning/tracks/networking/foundations')) {
-        return { status: 200, body: passed ? { ...MOD, theory_passed: true, practice: PRACTICE } : MOD }
-      }
+      if (url.endsWith('/learning/tracks/networking/foundations')) return { status: 200, body: state }
       return null
     })
     renderApp('/learning/networking/foundations')
     const user = userEvent.setup()
-    expect(await screen.findByText('Bir binadakı cihazlar')).toBeInTheDocument()
-    expect(screen.queryByText('IP — küçə ünvanı')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('tab', { name: /Practice \(locked\)/ }))
-    expect(screen.getByText(/nəzəri sualları keçdikdən sonra/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Go to theory' }))
+    expect(await screen.findByText('Şəbəkə nədir sadə')).toBeInTheDocument()
+    expect(screen.getByText('bənd bir').tagName).toBe('LI')
+    await user.click(screen.getByRole('button', { name: 'I did this in Packet Tracer' }))
+    expect(await screen.findByText('Done (self-reported)')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Next lesson/ }))
     expect(screen.getByText('IP — küçə ünvanı')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Go to the theory check/ }))
-    const submit = screen.getByRole('button', { name: 'Submit answers' })
-    expect(submit).toBeDisabled()
-    await user.click(screen.getByRole('radio', { name: '48' }))
-    await user.click(screen.getByRole('radio', { name: 'Çıxış qapısı' }))
-    await user.click(submit)
-    expect(await screen.findByText('MAC 48 bitdir.')).toBeInTheDocument()
-    await user.click(await screen.findByRole('link', { name: /Open the practice/ }))
+    expect(screen.getByRole('cell', { name: 'MAC' })).toBeInTheDocument()
+    expect(screen.getByText('Diqqət')).toBeInTheDocument()
 
-    expect(await screen.findByRole('log')).toBeInTheDocument()
-    expect(screen.getByText('Event ID 4199 — address conflict')).toBeInTheDocument()
-    expect(screen.getByText('2 PC və switch qoyun')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Practical lab \(locked\)/ }))
+    expect(screen.getByText(/bilik yoxlamaları keçildikdən sonra/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Knowledge check 0\/2/ }))
+    for (const name of ['Şəbəkə nədir', 'Ünvanlar']) {
+      await user.click(screen.getByRole('button', { name: new RegExp(name) }))
+      await user.click(screen.getByRole('radio', { name: 'Bəli' }))
+      await user.click(screen.getByRole('button', { name: 'Submit answers' }))
+      expect(await screen.findByText('1 of 1 correct')).toBeInTheDocument()
+    }
+    await user.click(await screen.findByRole('button', { name: /Open the lab/ }))
+
     expect(screen.queryByText(/Düzgün cavab:/)).not.toBeInTheDocument()
-    const cmd = screen.getByLabelText('Terminal command')
-    await user.type(cmd, 'ipconfig{Enter}')
-    expect(within(screen.getByRole('log')).getByText(/Default Gateway.*192\.168\.10\.1/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Terminal command'), 'ipconfig{Enter}')
+    await user.click(screen.getAllByRole('button', { name: 'Cisco CLI' })[0]!)
+    await user.type(screen.getByLabelText('CLI command'), 'sh int status{Enter}')
+    expect(screen.getByText(/^Fa0\/7 .*notconnect/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Answer to task 1'), ' 192.168.10.1 ')
+    await user.type(screen.getByLabelText('Answer to task 2'), 'notconnect')
+    await user.click(screen.getByRole('button', { name: 'Submit lab' }))
+    expect(await screen.findByText('2 of 2 correct')).toBeInTheDocument()
+    expect(calls.find((c) => c.url.endsWith('/lab'))?.body).toEqual({ answers: { l1: '192.168.10.1', l2: 'notconnect' } })
+    await user.click(await screen.findByRole('button', { name: /Open the SOC scenario/ }))
+
+    expect(screen.getByText('Event ID 4199 — address conflict')).toBeInTheDocument()
+    expect(screen.queryByText('Mentor: IP konflikti.')).not.toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Kabel' }))
-    await user.click(screen.getByRole('button', { name: 'Submit practice' }))
-    expect(await screen.findByText(/Düzgün cavab: IP konflikti/)).toBeInTheDocument()
-    expect(practiceBody).toEqual({ answers: { t1: '192.168.10.1', t2: 0 } })
-    expect(screen.getByText('1 of 2 correct')).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: 'Submit investigation' })
+    expect(submit).toBeDisabled()
+    await user.type(screen.getByLabelText(/Nəticəniz/), 'Kabel problemi ola bilər, yoxlanılmalıdır.')
+    await user.click(submit)
+    expect(await screen.findByText('Mentor: IP konflikti.')).toBeInTheDocument()
+    expect(screen.getByText(/Düzgün cavab: IP konflikti/)).toBeInTheDocument()
+    expect(calls.find((c) => c.url.endsWith('/soc'))?.body).toEqual({ answers: { s1: 0 }, conclusion: 'Kabel problemi ola bilər, yoxlanılmalıdır.' })
+
+    await user.click(screen.getByRole('tab', { name: /Completion/ }))
+    expect(await screen.findByText('Module complete')).toBeInTheDocument()
+    expect(screen.getByText(/XP earned in this module/)).toHaveTextContent('110 / 110')
   })
 
   it('offers the lab tools page with the simulator and real-tool guides', async () => {

@@ -5,6 +5,8 @@ XP rules (deliberately simple and explainable):
   1.0 for alerts outside a scenario). Ungraded investigations (no answer key) earn no XP.
 * finalized report: half of its quality score (0-50).
 * Learning Center knowledge check: 20 XP the first time it is passed.
+* Networking track: 5 XP per passed lesson check, 40 XP per passed lab, 60 XP per passed SOC scenario, once each.
+  Self-reported Packet Tracer tasks earn nothing.
 XP is never awarded for speed, clicks or repeated attempts; investigation time is shown but not rewarded.
 """
 from __future__ import annotations
@@ -17,9 +19,10 @@ from sqlalchemy.orm import Session
 
 from app.core.enums import InvestigationStatus
 from app.core.time import utcnow
-from app.models import Investigation, LearningAttempt, Report, ScenarioRun, User, XpEntry
+from app.models import Investigation, LearningAttempt, Report, ScenarioRun, TrackAttempt, User, XpEntry
 from app.simulation.scenarios import BY_KEY as SCENARIOS, SCENARIOS as ALL_SCENARIOS
-from app.training import learning
+from app.training import learning, networking
+from app.training.networking import progress as net_progress
 
 LEVELS: tuple[tuple[int, str], ...] = (
     (0, "Trainee"), (150, "SOC Analyst I"), (400, "SOC Analyst II"), (800, "SOC Analyst III"),
@@ -70,6 +73,13 @@ def sync_ledger(db: Session, user: User) -> None:
         topic = learning.BY_KEY.get(key)
         _add(db, have, user, "learning", key, learning.XP_PER_TOPIC,
              f"Knowledge check passed: {topic.title if topic else key} ({a.correct}/{a.total})", a.created_at)
+    track_rows = list(db.scalars(select(TrackAttempt).where(TrackAttempt.user_id == user.id, TrackAttempt.track == networking.TRACK,
+                                                           TrackAttempt.passed.is_(True))))
+    for m in networking.MODULES:
+        if m.status == "planned" or not any(a.module == m.key for a in track_rows):
+            continue
+        for x in net_progress.status(m, track_rows)["xp"]:
+            _add(db, have, user, "network", x["ref"], x["points"], x["reason"], x["when"])
     db.flush()
 
 

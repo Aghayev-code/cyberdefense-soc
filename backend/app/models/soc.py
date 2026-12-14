@@ -407,7 +407,8 @@ class LearningAttempt(Base):
 
 
 class TrackAttempt(Base):
-    """A graded theory check or practice set of a learning-track module (e.g. Networking). Awards no XP."""
+    """A graded lesson check, lab or SOC scenario of a learning-track module (e.g. Networking), or a self-reported
+    Packet Tracer task (part "pt"; never graded or rewarded)."""
 
     __tablename__ = "track_attempts"
 
@@ -415,7 +416,8 @@ class TrackAttempt(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     track: Mapped[str] = mapped_column(String(32))
     module: Mapped[str] = mapped_column(String(32))
-    part: Mapped[str] = mapped_column(String(16))  # theory | practice
+    part: Mapped[str] = mapped_column(String(16))  # lesson | lab | soc | pt (v1: theory | practice)
+    item: Mapped[str] = mapped_column(String(48), default="", server_default="")  # lesson key or Packet Tracer task id
     answers: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     correct: Mapped[int] = mapped_column(Integer)
     total: Mapped[int] = mapped_column(Integer)

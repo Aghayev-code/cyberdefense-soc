@@ -68,8 +68,9 @@ import type {
   TrackSummary,
   NetModuleSummary,
   NetModuleDetail,
-  NetTheoryResult,
-  NetPracticeResult,
+  NetLessonResult,
+  NetSocResult,
+  NetTaskResult,
 } from './types'
 
 export class ApiError extends Error {
@@ -314,12 +315,16 @@ export const api = {
     request<{ covered: number[] }>(`/learning/topics/${encodeURIComponent(key)}/written/${encodeURIComponent(id)}/covered`, { method: 'PUT', body: { covered } }),
   glossary: () => request<{ items: GlossaryEntry[] }>('/learning/glossary'),
   tracks: () => request<{ items: TrackSummary[] }>('/learning/tracks'),
-  networking: () => request<{ key: string; title: string; pass_ratio: number; modules: NetModuleSummary[] }>('/learning/tracks/networking'),
+  networking: () => request<{ key: string; title: string; categories: { key: string; title: string }[]; modules: NetModuleSummary[] }>('/learning/tracks/networking'),
   netModule: (key: string) => request<NetModuleDetail>(`/learning/tracks/networking/${encodeURIComponent(key)}`),
-  netTheory: (key: string, answers: Record<string, number>) =>
-    request<NetTheoryResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/theory`, { method: 'POST', body: { answers } }),
-  netPractice: (key: string, answers: Record<string, string | number>) =>
-    request<NetPracticeResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/practice`, { method: 'POST', body: { answers } }),
+  netLessonCheck: (key: string, lesson: string, answers: Record<string, number>) =>
+    request<NetLessonResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/lessons/${encodeURIComponent(lesson)}/check`, { method: 'POST', body: { answers } }),
+  netLab: (key: string, answers: Record<string, string | number>) =>
+    request<NetTaskResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/lab`, { method: 'POST', body: { answers } }),
+  netSoc: (key: string, answers: Record<string, string | number>, conclusion: string) =>
+    request<NetSocResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/soc`, { method: 'POST', body: { answers, conclusion } }),
+  netPt: (key: string, id: string, done: boolean) =>
+    request<{ id: string; done: boolean }>(`/learning/tracks/networking/${encodeURIComponent(key)}/pt/${encodeURIComponent(id)}`, { method: 'PUT', body: { done } }),
   labMeta: () => request<{ datasets: LabDataset[]; rules: LabRule[] }>('/detection/lab/datasets'),
   labRun: (body: { rule_id: string; dataset: string; threshold?: number | null; timeframe_seconds?: number | null }) =>
     request<LabResult>('/detection/lab/run', { method: 'POST', body }),
