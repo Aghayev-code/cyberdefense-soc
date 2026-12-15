@@ -16,9 +16,44 @@ function hasProto(p: NetPacket, name: string): boolean {
   return names.some((n) => wanted.some((w) => n === w || n.startsWith(`${w} `) || n.startsWith(w)))
 }
 
+const LABELS: Record<string, string> = {
+  'tcp.srcport': 'source port:', 'udp.srcport': 'source port:', 'tcp.dstport': 'destination port:', 'udp.dstport': 'destination port:',
+  'vlan.id': 'id:', 'ftp.response.code': 'response code:', 'http.request.method': 'request method:', 'http.host': 'host:',
+  'http.response.code': 'status code:', 'http.user_agent': 'user-agent:', 'http.request.uri': 'request uri:',
+  'tls.handshake.extensions_server_name': 'server name:', 'ip.ttl': 'time to live:', 'tcp.stream': 'stream index:',
+}
+
+const FLAGS: Record<string, string> = { syn: 'syn', ack: 'ack', reset: 'rst', fin: 'fin', push: 'psh' }
+
+/** Bare field names that test for the presence of a field (Wireshark: "http.request"). */
+const PRESENCE: Record<string, (lines: string[], p: NetPacket) => boolean> = {
+  'http.request': (l) => l.some((x) => x.startsWith('request method:')),
+  'http.response': (l) => l.some((x) => x.startsWith('status code:')),
+  'tcp.analysis.retransmission': (_l, p) => p.info.toLowerCase().includes('retransmission'),
+  'tls.handshake.type': (l) => l.some((x) => x.startsWith('handshake type:')),
+}
+
+function packetLines(p: NetPacket): string[] {
+  return p.layers.flatMap((l) => l.lines.map((x) => x.toLowerCase()))
+}
+
+/** Whole text after a field's label, for "contains". */
+function fieldTexts(p: NetPacket, field: string): string[] {
+  const label = LABELS[field]
+  if (label) return packetLines(p).filter((x) => x.startsWith(label)).map((x) => x.slice(label.length).trim())
+  return fieldValues(p, field)
+}
+
 function fieldValues(p: NetPacket, field: string): string[] {
-  const lines = p.layers.flatMap((l) => l.lines.map((x) => x.toLowerCase()))
+  const lines = packetLines(p)
   const pick = (label: string) => lines.filter((x) => x.startsWith(label)).map((x) => x.slice(label.length).trim().split(' ')[0] ?? '')
+  const flag = field.match(/^tcp\.flags\.(syn|ack|reset|fin|push)$/)
+  if (flag) {
+    const f = lines.find((x) => x.startsWith('flags:'))
+    if (!f) return []
+    const inside = (f.match(/\(([^)]*)\)/)?.[1] ?? '').split(/[,\s]+/)
+    return [inside.includes(FLAGS[flag[1] ?? ''] ?? '') ? '1' : '0']
+  }
   switch (field) {
     case 'ip.src': return [p.src.toLowerCase()]
     case 'ip.dst': return [p.dst.toLowerCase()]
@@ -26,37 +61,84 @@ function fieldValues(p: NetPacket, field: string): string[] {
     case 'eth.src': return [p.src.toLowerCase(), ...pick('source:')]
     case 'eth.dst': case 'eth.addr': return [p.dst.toLowerCase(), ...pick('destination:')]
     case 'tcp.port': case 'udp.port': return [...pick('source port:'), ...pick('destination port:')]
-    case 'vlan.id': return pick('id:')
-    case 'ftp.response.code': return pick('response code:')
     case 'dns.qry.name': return lines.filter((x) => x.startsWith('query:')).map((x) => x.split(' ')[1] ?? '')
-    default: return []
+    case 'frame.len': return [String(p.length)]
+    case 'frame.number': return [String(p.no)]
+    default: { const label = LABELS[field]; return label ? pick(label) : [] }
   }
 }
 
 type Test = (p: NetPacket) => boolean
 
+const OPS: Record<string, string> = { eq: '==', ne: '!=', gt: '>', lt: '<', ge: '>=', le: '<=' }
+
+function compare(values: string[], op: string, value: string): boolean {
+  if (op === '==') return values.includes(value)
+  if (op === '!=') return values.length > 0 && !values.includes(value)
+  const want = Number(value)
+  if (Number.isNaN(want)) throw new Error(value)
+  return values.some((v) => {
+    const n = Number(v)
+    if (Number.isNaN(n)) return false
+    return op === '>' ? n > want : op === '<' ? n < want : op === '>=' ? n >= want : n <= want
+  })
+}
+
 function atom(raw: string): Test {
-  const a = raw.trim().toLowerCase()
-  let m = a.match(/^([a-z0-9_.]+)\s*(==|!=)\s*"?([^"\s=!]+)"?$/)
+  let a = raw.trim().toLowerCase()
+  if (a.startsWith('not ')) a = `!${a.slice(4).trim()}`
+  if (a.startsWith('!(') && a.endsWith(')')) { const inner = compileFilter(a.slice(2, -1)); return (p) => !inner(p) }
+  if (a.startsWith('(') && a.endsWith(')')) return compileFilter(a.slice(1, -1))
+  let m = a.match(/^([a-z0-9_.]+)\s+contains\s+"([^"]+)"$/)
+  if (m && m[1] !== 'frame') {
+    const [, field = '', value = ''] = m
+    return (p) => fieldTexts(p, field).some((t) => t.includes(value))
+  }
+  m = a.match(/^([a-z0-9_.]+)\s*(==|!=|>=|<=|>|<|\beq\b|\bne\b|\bgt\b|\blt\b|\bge\b|\ble\b)\s*"?([^"\s=!<>]+)"?$/)
   if (m) {
-    const [, field = '', op, value = ''] = m
-    return (p) => { const hit = fieldValues(p, field).includes(value); return op === '==' ? hit : !hit }
+    const [, field = '', rawOp = '', value = ''] = m
+    const op = OPS[rawOp] ?? rawOp
+    if (op !== '==' && op !== '!=' && Number.isNaN(Number(value))) throw new Error(raw)
+    return (p) => compare(fieldValues(p, field), op, value)
   }
   m = a.match(/^(?:frame\s+)?contains\s+"([^"]+)"$/) ?? a.match(/^frame\s+contains\s+"?([^"]+?)"?$/)
   if (m) { const v = m[1] ?? ''; return (p) => haystack(p).some((s) => s.includes(v)) }
-  if (/^!?[a-z0-9.]+$/.test(a)) {
-    const neg = a.startsWith('!')
-    const name = neg ? a.slice(1) : a
-    return (p) => hasProto(p, name) !== neg
-  }
+  const neg = a.startsWith('!')
+  const name = neg ? a.slice(1).trim() : a
+  const presence = PRESENCE[name]
+  if (presence) return (p) => presence(packetLines(p), p) !== neg
+  const label = LABELS[name]
+  if (label) return (p) => packetLines(p).some((x) => x.startsWith(label)) !== neg
+  if (/^[a-z0-9.]+$/.test(name)) return (p) => hasProto(p, name) !== neg
   throw new Error(raw)
 }
 
-/** Compile "a && b || c" (no parentheses). Throws on an expression it does not understand. */
+/** Split on a top-level operator (outside parentheses and quotes). */
+function splitTop(expr: string, ops: RegExp): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let quoted = false
+  let start = 0
+  for (let i = 0; i < expr.length; i++) {
+    const c = expr[i]
+    if (c === '"') quoted = !quoted
+    else if (!quoted && c === '(') depth++
+    else if (!quoted && c === ')') depth--
+    else if (!quoted && depth === 0) {
+      const m = expr.slice(i).match(ops)
+      if (m && m.index === 0) { parts.push(expr.slice(start, i)); i += m[0].length - 1; start = i + 1 }
+    }
+  }
+  parts.push(expr.slice(start))
+  return parts.map((x) => x.trim())
+}
+
+/** Compile "a && (b || c)", "not arp", "!(x)". Throws on an expression it does not understand. */
 export function compileFilter(expr: string): Test {
   const e = expr.trim()
   if (!e) return () => true
-  const ors = e.split(/\s*(?:\|\||\bor\b)\s*/i).map((part) => part.split(/\s*(?:&&|\band\b)\s*/i).map(atom))
+  const ors = splitTop(e, /^(?:\|\||\s+or\s+)/i).map((part) => splitTop(part, /^(?:&&|\s+and\s+)/i).map(atom))
+  if (ors.some((ands) => ands.length === 0)) throw new Error(expr)
   return (p) => ors.some((ands) => ands.every((t) => t(p)))
 }
 

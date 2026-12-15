@@ -61,6 +61,33 @@ describe('network lab engine', () => {
     expect(() => compileFilter('ip.addr === ??')).toThrow()
   })
 
+  it('understands TCP flags, HTTP/TLS fields, contains, comparisons and parentheses', () => {
+    const P = (no: number, proto: string, length: number, info: string, lines: string[]): NetPacket =>
+      ({ no, time: '0.0', src: '192.168.10.31', dst: '203.0.113.66', proto, length, info, layers: [{ name: proto, lines }] })
+    const pk = [
+      P(1, 'TCP', 66, '50001 → 443 [SYN]', ['Source port: 50001', 'Destination port: 443', 'Flags: 0x002 (SYN)']),
+      P(2, 'TCP', 66, '443 → 50001 [SYN, ACK]', ['Source port: 443', 'Destination port: 50001', 'Flags: 0x012 (SYN, ACK)']),
+      P(3, 'TLS', 517, 'Client Hello (SNI=cdn.example.net)', ['Handshake Type: Client Hello (1)', 'Server Name: cdn.example.net']),
+      P(4, 'HTTP', 412, 'POST /api/v2/sync HTTP/1.1', ['Request Method: POST', 'Request URI: /api/v2/sync', 'Host: 203.0.113.66', 'User-Agent: Mozilla/4.0 (compatible; MSIE 7.0; SyncAgent)']),
+      P(5, 'HTTP', 180, 'HTTP/1.1 200 OK', ['Status Code: 200']),
+      P(6, 'TCP', 1514, '[TCP Retransmission] 50001 → 443', ['Source port: 50001', 'Destination port: 443', 'Flags: 0x018 (PSH, ACK)']),
+    ]
+    const hit = (f: string) => pk.filter(compileFilter(f)).map((p) => p.no)
+    expect(hit('tcp.flags.syn == 1 && tcp.flags.ack == 0')).toEqual([1])
+    expect(hit('tcp.flags.syn==1')).toEqual([1, 2])
+    expect(hit('http.request')).toEqual([4])
+    expect(hit('http.request.method == "POST"')).toEqual([4])
+    expect(hit('http.user_agent contains "syncagent"')).toEqual([4])
+    expect(hit('http.response.code == 200')).toEqual([5])
+    expect(hit('tls.handshake.extensions_server_name == "cdn.example.net"')).toEqual([3])
+    expect(hit('frame.len > 1000')).toEqual([6])
+    expect(hit('tcp.analysis.retransmission')).toEqual([6])
+    expect(hit('(http || tls) && !(http.response)')).toEqual([3, 4])
+    expect(hit('not tcp')).toEqual([3, 4, 5])
+    expect(hit('tcp.dstport == 443 and tcp.flags.push == 1')).toEqual([6])
+    expect(() => compileFilter('frame.len > abc')).toThrow()
+  })
+
   it('calculates subnets with real IPv4 arithmetic', () => {
     expect(subnet('192.168.10.77/26')).toMatchObject({ network: '192.168.10.64', broadcast: '192.168.10.127', first: '192.168.10.65', last: '192.168.10.126', usable: 62, mask: '255.255.255.192', wildcard: '0.0.0.63' })
     expect(subnet('10.0.0.5 255.255.255.240')).toMatchObject({ prefix: 28, usable: 14 })

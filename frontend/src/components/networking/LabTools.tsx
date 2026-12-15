@@ -95,6 +95,7 @@ export function CiscoCli({ className, device = 'sw1' }: { className?: string; de
 }
 
 const PROTO_TONE: Record<string, string> = {
+  ISAKMP: 'text-purple-200', ESP: 'text-purple-200', RADIUS: 'text-lime-200', TELNET: 'text-rose-200',
   ARP: 'text-amber-200', ICMP: 'text-pink-200', DNS: 'text-sky-200', DHCP: 'text-violet-200', HTTP: 'text-emerald-200',
   TCP: 'text-fg-muted', SMTP: 'text-orange-200', FTP: 'text-rose-200', 'FTP-DATA': 'text-rose-200', EAPOL: 'text-lime-200', '802.11': 'text-cyan-200',
   SMB2: 'text-yellow-200', DTP: 'text-red-200', CDP: 'text-teal-200', OSPF: 'text-indigo-200', SNMP: 'text-fuchsia-200', Syslog: 'text-stone-200', NTP: 'text-blue-200',
@@ -120,7 +121,7 @@ export function CaptureViewer({ packets }: { packets: NetPacket[] }) {
           placeholder="Display filter: arp, dns, ip.addr == 192.168.10.5, tcp.port == 21, frame contains &quot;PASS&quot;"
           className={cn('w-full rounded border bg-surface px-2 py-1.5 font-mono text-xs outline-none',
             filter && (compiled.error ? 'border-rose-700 bg-rose-950/30' : 'border-emerald-800 bg-emerald-950/20'), !filter && 'border-line-strong')} />
-        {compiled.error && <p className="mt-1 text-[11px] text-rose-300">Filtr başa düşülmədi. Nümunə: <code>dns</code>, <code>ip.src == 192.168.10.25</code>, <code>tcp.port == 25 &amp;&amp; smtp</code></p>}
+        {compiled.error && <p className="mt-1 text-[11px] text-rose-300">Filtr başa düşülmədi. Nümunə: <code>dns</code>, <code>ip.src == 192.168.10.25</code>, <code>tcp.port == 25 &amp;&amp; smtp</code>, <code>tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0</code>, <code>http.request.method == &quot;POST&quot;</code>, <code>http.user_agent contains &quot;curl&quot;</code>, <code>frame.len &gt; 1000</code>, <code>(dns || http) &amp;&amp; !(ip.dst == 192.168.10.53)</code></p>}
       </div>
       <div className="max-h-56 overflow-auto">
         <table className="w-full font-mono text-[11.5px]">
