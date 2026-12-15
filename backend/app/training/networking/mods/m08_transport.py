@@ -188,7 +188,98 @@ NMAP = L(
        "Packet Tracer-də Nmap yoxdur; skan məntiqi handshake paketləri ilə əyani göstərilir. Nmap məşqi platformanın Lab Terminalındadır (yalnız sintetik lab şəbəkəsi).")],
 )
 
-LESSONS = (PORTS, TCP_UDP, FLAGS, NETSTAT, NMAP)
+RELIABILITY = L(
+    "tcp-reliability", "TCP etibarlılığı: sequence/ack, pəncərə və tıxac nəzarəti",
+    "TCP hər baytı nömrələyir (sequence number), qəbuledici aldığını təsdiqləyir (acknowledgment), itən seqmentləri yenidən göndərir (retransmission), qəbuledicinin imkanına görə sürəti tənzimləyir (window — flow control) və şəbəkə tıxacına reaksiya verir (congestion control: slow start, congestion avoidance).",
+    [
+        S("Sequence və acknowledgment",
+          "Handshake-də hər tərəf təsadüfi başlanğıc nömrəsi (ISN) seçir. Wireshark rahatlıq üçün nisbi nömrələr göstərir (Seq=1). ACK = \"növbəti gözlədiyim bayt\". Məsələn, müştəri Seq=1 ilə 500 bayt göndərir → server ACK=501 cavabı verir.",
+          "Kitab səhifələrini nömrələyib poçtla göndərmək kimidir: alan \"501-ci səhifədən davam et\" yazırsa, 1–500 çatıb; 300-cü itibsə, \"301-dən\" yazacaq və göndərən yenidən göndərəcək.",
+          code="1  Client → Server  [SYN] Seq=0\n2  Server → Client  [SYN, ACK] Seq=0 Ack=1\n3  Client → Server  [ACK] Seq=1 Ack=1\n4  Client → Server  [PSH, ACK] Seq=1 Ack=1 Len=500\n5  Server → Client  [ACK] Seq=1 Ack=501\n6  Client → Server  [PSH, ACK] Seq=501 Ack=1 Len=500\n7  (itdi)  ...  Server → Client [ACK] Ack=501 (Dup ACK)\n8  Client → Server  [TCP Retransmission] Seq=501 Len=500"),
+        S("Window, MSS və tıxac",
+          "• Window size — qəbuledicinin təsdiq gözləmədən qəbul edə biləcəyi bayt miqdarı (window scaling ilə böyüdülür). Window = 0 (Zero Window) — qəbuledici doludur, göndərən gözləməlidir.\n• MSS — bir seqmentdəki maksimum data (adətən 1460 = 1500 MTU − 20 IP − 20 TCP). VPN/tunellərdə MTU kiçilir — böyük paketlər \"ilişir\" (MTU problemləri).\n"
+          "• Slow start — əlaqə kiçik pəncərə ilə başlayır və itki olmadıqca sürətlə artır; itki olanda azalır. Ona görə də qısa əlaqələr tam sürətə çatmır.",
+          table=[["Wireshark mesajı", "Mənası"], ["[TCP Retransmission]", "Seqment təkrar göndərilib"], ["[TCP Dup ACK]", "Qəbuledici eyni ACK-i təkrarlayır — boşluq var"], ["[TCP ZeroWindow]", "Qəbuledicinin buferi doludur"], ["[TCP Previous segment not captured]", "Capture-də boşluq (itki və ya capture problemi)"]],
+          note="SOC baxışı: çox sayda retransmission və RST həm şəbəkə problemi, həm də IPS-in sessiyanı kəsməsi və ya scan nəticəsi ola bilər — kontekstə (mənbə, hədəf, vaxt) baxın.", kind="soc"),
+    ],
+    [
+        Q("q1", "Müştəri Seq=1, Len=500 göndərir. Serverin gözlənilən ACK nömrəsi?", ["500", "501", "1", "1000"], 1, "Növbəti gözlənilən bayt."),
+        Q("q2", "Zero Window nə deməkdir?", ["Əlaqə bağlanıb", "Qəbuledicinin buferi doludur — göndərən gözləməlidir", "Port bağlıdır", "Paket itib"], 1, "Flow control."),
+        Q("q3", "Standart Ethernet-də TCP MSS adətən neçədir?", ["1500", "1460", "576", "65535"], 1, "1500 − 40."),
+        Q("q4", "Dup ACK-lər ardınca retransmission nəyi göstərir?", ["Normal bağlanma", "Bir seqment itib və yenidən göndərilib", "Hücum", "DNS"], 1, "Fast retransmit."),
+    ],
+    [PT("p8-seq", "Sequence/ACK nömrələrini izlə", "ok", [
+        ("do", "PC → Server HTTP (Web Browser) — Simulation rejimində."),
+        ("sim", "TCP PDU-larını açın: Outbound PDU Details → TCP: Sequence Number, Ack Number, Window."),
+        ("look", "Hər data seqmentindən sonra ACK-in data uzunluğu qədər artması."),
+    ], "TCP nömrələməsini görmək.")],
+)
+
+UDP_APPS = L(
+    "udp-services", "UDP xidmətləri, QUIC və amplification",
+    "UDP əlaqəsizdir: handshake yoxdur, təsdiq yoxdur, sıra yoxdur — sadə və sürətli. Etibarlılıq lazımdırsa, tətbiq özü təmin edir (DNS təkrar sorğu, QUIC öz mexanizmi). Real vaxt (səs, video, oyun) üçün gecikmiş paket itmiş paketdən pisdir — UDP seçilir.",
+    [
+        S("UDP üzərində işləyən xidmətlər",
+          "UDP başlığı cəmi 8 baytdır: mənbə portu, təyinat portu, uzunluq, checksum. TCP-nin 20+ baytlıq başlığı və handshake-i ilə müqayisədə çox yüngüldür.",
+          table=[["Xidmət", "Port", "Niyə UDP?"], ["DNS", "53", "Kiçik sorğu/cavab, sürət (böyük cavablar/zone transfer — TCP 53)"], ["DHCP", "67/68", "Müştərinin hələ IP-si yoxdur — broadcast"], ["NTP", "123", "Kiçik, tez-tez"],
+                 ["SNMP / trap", "161 / 162", "Yüngül monitorinq"], ["Syslog", "514", "Sadə log göndərmə (itə bilər!)"], ["TFTP", "69", "Sadə fayl ötürmə (cihaz konfiqləri, PXE)"], ["RTP (VoIP)", "dinamik", "Real vaxt"], ["QUIC / HTTP/3", "443/UDP", "Daha tez əlaqə, TLS 1.3 daxilində"],
+                 ["WireGuard / IPsec NAT-T", "51820 / 4500", "VPN tunelləri"]]),
+        S("QUIC və görünürlük",
+          "QUIC (HTTP/3) TLS 1.3-ü nəqliyyata birləşdirir və UDP 443 üzərində işləyir. Brauzerlər (Chrome, Edge) Google/YouTube kimi saytlarla QUIC istifadə edir. Bir çox proxy və TLS inspection həlli QUIC-i görə bilmir — ona görə korporativ şəbəkələr çox vaxt UDP 443-ü bloklayır ki, brauzer TCP/HTTPS-ə qayıtsın və trafik yoxlanıla bilsin.",
+          note="Firewall-da \"UDP 443 allow any\" qaydası proxy-dən yan keçən kanal ola bilər — siyasətlə uyğunluğu yoxlayın.", kind="soc"),
+        S("UDP amplification (müdafiəçi baxışı)",
+          "UDP-də mənbə IP saxtalaşdırıla bilər (handshake yoxdur). Hücumçu qurbanın IP-si ilə kiçik sorğu göndərir, açıq server böyük cavabı qurbana göndərir: DNS (open resolver, ANY), NTP (monlist), memcached (11211), SSDP (1900), CLDAP (389). Gücləndirmə əmsalı 50–50 000× ola bilər.\n"
+          "Müdafiə: internetə açıq resolver/NTP/memcached olmamalı; BCP38 (çıxışda saxta mənbə IP-ləri bloklamaq); rate limiting; DDoS qoruması.",
+          note="Öz şəbəkənizdə açıq UDP xidmətlərini yalnız icazəli inventar skanları ilə yoxlayın. Başqalarının serverlərini \"amplifikasiya üçün\" yoxlamaq qanunsuzdur.", kind="warn"),
+    ],
+    [
+        Q("q1", "DHCP niyə UDP istifadə edir?", ["Daha təhlükəsizdir", "Müştərinin hələ IP-si yoxdur, broadcast ilə sadə mübadilə lazımdır", "TCP qadağandır", "Şifrələmə üçün"], 1, "TCP handshake üçün ünvan lazımdır."),
+        Q("q2", "Korporativ firewall-lar niyə UDP 443-ü (QUIC) tez-tez bloklayır?", ["QUIC yavaşdır", "Proxy/TLS inspection QUIC-i görə bilmir; brauzer TCP/HTTPS-ə qayıdır", "QUIC zərərlidir", "443 yalnız TCP-dir"], 1, "Görünürlük."),
+        Q("q3", "UDP amplification niyə mümkündür?", ["UDP şifrəlidir", "Handshake olmadığı üçün mənbə IP saxtalaşdırıla bilər və cavab qurbana gedir", "TCP-dən yavaşdır", "Port yoxdur"], 1, "Spoofing + böyük cavab."),
+    ],
+)
+
+PORTS_SOC = L(
+    "ports-soc", "Port ≠ tətbiq: SOC üçün port analizi",
+    "Port yalnız konvensiyadır: 443-də HTTPS olmayan trafik, 8080-də C2, 53-də tunel ola bilər. NGFW tətbiqi trafikin məzmunundan tanıyır (App-ID); klassik firewall yalnız portu görür. Analitik həm portu, həm protokolun real davranışını yoxlayır.",
+    [
+        S("Diqqət çəkən nümunələr",
+          "Aşağıdakı nümunələrin hər biri tək başına sübut deyil, amma araşdırmaya başlamaq üçün yaxşı sualdır.",
+          table=[["Görüntü", "Niyə şübhəli?"], ["443/TCP, amma TLS handshake yoxdur", "Port icazəlidir deyə seçilmiş qeyri-TLS kanal"], ["53/UDP xarici serverə birbaşa (daxili resolver yan keçilir)", "DNS tunel və ya siyasətdən yayınma"],
+                 ["İş stansiyasında dinlənən port (LISTENING) 4444, 1337, 31337", "Backdoor/bind shell"], ["Daxili host-dan çoxlu 445/3389", "Lateral movement"], ["Gecə yüksək portdan xarici IP-yə uzun sessiya", "C2 / exfil"], ["Server-dən internetə 22/TCP", "Reverse tunnel"]],
+          code="netstat -ano | findstr LISTENING\n  TCP    0.0.0.0:4444    0.0.0.0:0    LISTENING    6612\ntasklist /fi \"PID eq 6612\"\n  svch0st.exe     6612 Console    1    8 412 K     <-- ad saxtadır (0 ≠ o)"),
+        S("Baseline və inventar",
+          "Hər server üçün gözlənilən portların siyahısı (baseline) olmalıdır: DC — 53, 88, 135, 389, 445, 636, 3268; veb server — 80/443. Baseline-dan kənar yeni dinlənən port — dəyişiklik və ya kompromis. İnventar skanları (icazəli Nmap, zəiflik skaneri) və EDR telemetriyası bunu müntəzəm yoxlayır.",
+          note="Port nömrəsinə görə hökm verməyin, amma portu sual kimi istifadə edin: \"bu xidmət burada niyə var və kim açıb?\"", kind="soc"),
+    ],
+    [
+        Q("q1", "443/TCP-də TLS handshake olmadan xam data. Nə deməkdir?", ["Normal HTTPS", "443 portu icazəli olduğu üçün istifadə olunan qeyri-standart kanal — şübhəli", "DNS", "Heç nə"], 1, "Port ≠ protokol."),
+        Q("q2", "İş stansiyasında 0.0.0.0:4444 LISTENING, proses svch0st.exe. Növbəti addım?", ["Gözləmək", "Prosesi, yolunu, imzasını və əlaqələri EDR ilə araşdırmaq, eskalasiya", "Portu dəyişmək", "Yenidən başlatmaq"], 1, "Backdoor şübhəsi."),
+        Q("q3", "Serverin port baseline-ı nə üçündür?", ["Sürət", "Gözlənilməz yeni xidmətləri (dəyişiklik/kompromis) aşkarlamaq", "Lisenziya", "DNS"], 1, "Normal nədir — bilmək."),
+    ],
+)
+
+TCP_ATTACKS = L(
+    "tcp-attacks", "TCP-yə qarşı hücumlar və müdafiə",
+    "TCP-nin vəziyyət maşını hücumlar üçün də istifadə olunur: SYN flood yarımçıq əlaqələrlə serverin cədvəlini doldurur; RST injection əlaqəni kəsir; sequence prediction (köhnə) sessiyaya müdaxilə edirdi. Müasir müdafiə: SYN cookies, təsadüfi ISN, şifrələmə (TLS) və DDoS qoruması.",
+    [
+        S("SYN flood və SYN cookies",
+          "Hücumçu (çox vaxt saxta mənbə IP-ləri ilə) minlərlə SYN göndərir, ACK göndərmir — server hər biri üçün yarımçıq (SYN_RECEIVED) qeyd saxlayır və cədvəl dolur, legitim istifadəçilər qoşula bilmir. SYN cookies: server vəziyyəti saxlamır, məlumatı SYN/ACK-in sequence nömrəsinə kodlayır; yalnız düzgün ACK gələndə əlaqə yaradılır.",
+          code="netstat -an | find /c \"SYN_RECEIVED\"\n  4812          <-- normalda bir neçə\n\nWireshark: tcp.flags.syn == 1 && tcp.flags.ack == 0 && ip.dst == 192.168.20.80\nStatistics → Endpoints: minlərlə fərqli mənbə IP (spoofed)"),
+        S("Digər nümunələr",
+          "• RST injection / session reset — üçüncü tərəf düzgün sequence pəncərəsi ilə RST göndərib əlaqəni kəsir (bəzi senzura sistemləri, IPS reject də belə işləyir).\n• Slowloris kimi \"aşağı və yavaş\" hücumlar — çoxlu yarımçıq HTTP sorğusu ilə veb serverin əlaqə limitini tutmaq.\n"
+          "• Port scan texnikaları (SYN, FIN, Xmas, NULL) — flag kombinasiyaları ilə portların vəziyyətini öyrənmək (Modul 8, Nmap dərsi).\nMüdafiəçi üçün: anomal flag kombinasiyaları (FIN+PSH+URG, heç bir flag), SYN/ACK nisbətinin pozulması, bir hədəfə qəfil çoxlu yarımçıq əlaqə.",
+          table=[["Göstərici", "Normal", "Hücum əlaməti"], ["SYN : SYN/ACK : ACK", "≈ 1 : 1 : 1", "Çoxlu SYN, az ACK"], ["SYN_RECEIVED sayı", "Az", "Minlərlə"], ["Flag-lar", "SYN, ACK, PSH, FIN, RST", "Xmas (FIN+PSH+URG), NULL"]],
+          note="DDoS-a cavab SOC-un tək işi deyil: provayder/DDoS xidməti, şəbəkə komandası və biznes ilə koordinasiya. SOC-un rolu — aşkarlamaq, hədəfi və növünü müəyyənləşdirmək, eskalasiya etmək və hücumun pərdə (diversiya) olub-olmadığını izləmək.", kind="soc"),
+    ],
+    [
+        Q("q1", "SYN flood-un məqsədi?", ["Parolları oğurlamaq", "Yarımçıq əlaqələrlə serverin əlaqə cədvəlini doldurub xidməti əlçatmaz etmək", "DNS dəyişmək", "Fayl yükləmək"], 1, "DoS."),
+        Q("q2", "SYN cookies necə kömək edir?", ["SYN-ləri bloklayır", "Server yarımçıq əlaqə üçün yaddaş ayırmır; vəziyyəti sequence nömrəsində kodlayır", "IP-ləri gizlədir", "Şifrələyir"], 1, "Vəziyyətsiz SYN/ACK."),
+        Q("q3", "FIN+PSH+URG flag-lı paketlər çox görünür. Bu?", ["Normal bağlanma", "Xmas scan — kəşfiyyat", "DHCP", "Retransmission"], 1, "Qeyri-adi kombinasiya."),
+    ],
+)
+
+LESSONS = (PORTS, TCP_UDP, FLAGS, RELIABILITY, UDP_APPS, NETSTAT, PORTS_SOC, NMAP, TCP_ATTACKS)
 
 FAQ = (
     ("TCP-ni, yoxsa UDP-ni nə vaxt istifadə etmək lazımdır?", "Məlumatın tam və düzgün çatması vacibdirsə (veb səhifə, e-mail, fayl, bank əməliyyatı) — TCP. Sürət və aşağı gecikmə vacibdirsə, bəzi itkilər dözülə biləndirsə (səsli/video zəng, canlı yayım, oyun) və ya sorğu çox kiçikdirsə (DNS, DHCP) — UDP. Qeyd: müasir QUIC (HTTP/3) protokolu UDP üzərində işləyir, amma etibarlılığı özü təmin edir."),
@@ -261,6 +352,14 @@ LAB = (
       explanation="DHCP UDP 67 (server) / 68 (client) istifadə edir."),
     T("t12", "evidence", "Firewall logu: bir daxili hostdan 14 saniyədə eyni serverin 1000 fərqli portuna DENY. Bu hansı skan növüdür?", options=("Horizontal scan", "Vertical scan", "Ping sweep", "ARP scan"), correct=1,
       evidence="10:41:02–10:41:16 DENY TCP 192.168.10.77 -> 192.168.20.21:1-1000", explanation="Bir host, çox port — vertical scan."),
+    T("t13", "evidence", "Müştəri Seq=1, Len=1460 göndərib. Server hansı ACK nömrəsini göndərməlidir?", "1 + 1460 = 1461 — növbəti gözlənilən bayt.", accept=("1461",),
+      evidence="4  192.168.10.25 → 192.168.20.80  [PSH, ACK] Seq=1 Ack=1 Win=64240 Len=1460\n5  192.168.20.80 → 192.168.10.25  [ACK] Seq=1 Ack=?"),
+    T("t14", "evidence", "Bu netstat çıxışına görə veb server hansı hücuma məruz qalır?", "Çoxlu SYN_RECEIVED, müxtəlif (saxta) mənbələr, yalnız 80 portu — SYN flood; SYN cookies, rate limit və DDoS qoruması.",
+      options=("Port scan", "SYN flood — yarımçıq əlaqələr cədvəli doldurur", "Normal yük", "DNS tunel"), correct=1,
+      evidence="C:\\> netstat -an | find /c \"SYN_RECEIVED\"\n4812\nC:\\> netstat -an | find \"SYN_RECEIVED\" | more\n  TCP  192.168.20.80:80  198.51.100.14:31277   SYN_RECEIVED\n  TCP  192.168.20.80:80  203.0.113.201:5512    SYN_RECEIVED\n  TCP  192.168.20.80:80  192.0.2.77:44120      SYN_RECEIVED\n  ..."),
+    T("t15", "evidence", "Bu iş stansiyasında hansı tapıntı ən şübhəlidir?", "0.0.0.0:4444 LISTENING — svch0st.exe (saxta ad, C:\\Users\\Public) — bind shell/backdoor şübhəsi.",
+      options=("135 RPC", "445 SMB", "4444 LISTENING — svch0st.exe C:\\Users\\Public-dan", "UDP 5353 mDNS"), correct=2,
+      evidence="Proto  Local Address     State       PID   Image\nTCP    0.0.0.0:135       LISTENING   1012  svchost.exe (C:\\Windows\\System32)\nTCP    0.0.0.0:445       LISTENING   4     System\nTCP    0.0.0.0:4444      LISTENING   6612  svch0st.exe (C:\\Users\\Public)\nUDP    0.0.0.0:5353      *:*         2240  chrome.exe"),
 )
 
 SOC = Soc(

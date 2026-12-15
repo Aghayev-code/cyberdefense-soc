@@ -27,15 +27,16 @@ def _pass_lessons(client, m):
 
 def test_roadmap_has_23_modules_in_five_categories(analyst_client):
     r = analyst_client.get("/api/learning/tracks").json()["items"]
-    assert r == [{"key": "networking", "title": "Networking", "modules": 23, "available": 13, "completed": 0}]
+    assert r == [{"key": "networking", "title": "Networking", "modules": 23, "available": 23, "completed": 0}]
     t = analyst_client.get(BASE).json()
     assert [m["num"] for m in t["modules"]] == list(range(1, 24))
     assert [c["key"] for c in t["categories"]] == ["basics", "ip", "services", "enterprise", "soc"]
     by = {m["key"]: m for m in t["modules"]}
-    assert {k for k, m in by.items() if m["status"] == "ready"} == {
-        "foundations", "osi-tcpip", "physical-ethernet", "switching", "ipv4-arp", "tcp-udp"}
+    assert all(m["status"] == "ready" for m in by.values())                  # every module is complete: no drafts, nothing planned
     assert by["foundations"]["lessons"] and len(by["foundations"]["lessons"]) == 12
-    assert analyst_client.get(f"{BASE}/subnetting").status_code == 404      # planned: no content yet
+    assert {m["category"] for m in t["modules"] if m["num"] >= 19} == {"soc"}
+    for key in ("subnetting", "dhcp", "mgmt-logs", "wireshark", "capstone"):
+        assert analyst_client.get(f"{BASE}/{key}").status_code == 200
     assert analyst_client.get(f"{BASE}/nope").status_code == 404
 
 
@@ -101,13 +102,18 @@ def test_packet_tracer_self_marks_are_not_rewarded(analyst_client, db):
     assert db.query(XpEntry).filter(XpEntry.source_type == "network").count() == 0
 
 
-def test_draft_module_flow_without_soc(analyst_client):
-    m = networking.BY_KEY["dhcp"]
-    assert m.status == "draft" and m.soc is None
+def test_capstone_flow_lessons_lab_soc(analyst_client):
+    m = networking.BY_KEY["capstone"]
+    assert m.status == "ready" and m.soc and m.capture and m.cli == ""
+    assert analyst_client.post(f"{BASE}/capstone/lab", json={"answers": _task_answers(m.lab)}).status_code == 409
     _pass_lessons(analyst_client, m)
-    res = analyst_client.post(f"{BASE}/dhcp/lab", json={"answers": _task_answers(m.lab)}).json()
-    assert res["passed"]
-    assert analyst_client.get(f"{BASE}/dhcp").json()["completed"] is True
+    detail = analyst_client.get(f"{BASE}/capstone").json()
+    assert detail["lab_open"] and detail["lab"]["capture"] and "accept" not in json.dumps(detail["lab"])
+    assert analyst_client.post(f"{BASE}/capstone/lab", json={"answers": _task_answers(m.lab)}).json()["passed"]
+    soc = analyst_client.post(f"{BASE}/capstone/soc", json={"answers": _task_answers(m.soc.tasks),
+                                                            "conclusion": "Phishing ISO, C2 beacon, plaintext DA password, RDP and 2.25 GB exfil; SEV1."}).json()
+    assert soc["passed"] and soc["model_answer"]
+    assert analyst_client.get(f"{BASE}/capstone").json()["completed"] is True
 
 
 def test_every_module_is_answerable_and_consistent():

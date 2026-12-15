@@ -30,7 +30,7 @@ TABLE = L(
         Q("q2", "192.168.2.10 üçün cədvəldə 192.168.2.0/24 (OSPF, AD 110) və 0.0.0.0/0 (static, AD 1) var. Hansı seçilir?", ["0.0.0.0/0 — AD kiçikdir", "192.168.2.0/24 — daha uzun prefiks", "Hər ikisi", "Heç biri"], 1, "Longest prefix match AD-dən əvvəl gəlir."),
         Q("q3", "Eyni prefiks static (AD 1) və OSPF (AD 110) ilə gəlir. Cədvəldə hansı olur?", ["OSPF", "Static", "Hər ikisi bərabər", "Təsadüfi"], 1, "AD kiçik olan qalib gəlir."),
     ],
-    [PT("t9-e", "Uzaq şəbəkə cədvəldə yoxdursa", "ok", [
+    [PT("t16-e", "Uzaq şəbəkə cədvəldə yoxdursa", "ok", [
         ("do", "Laboratoriya 9B topologiyası: R1 (192.168.1.0/24) — 10.0.0.0/30 — R2 (192.168.2.0/24)."),
         ("cmd", "R1# show ip route"), ("look", "Yalnız C və L sətirləri var — R1 192.168.2.0/24 haqqında heç nə bilmir."),
         ("cmd", "PC (LAN 1) > ping 192.168.2.10"),
@@ -91,7 +91,7 @@ LAB9B = L(
         Q("q2", "PC1-in ping cavabında TTL=126 nəyi göstərir?", ["Bir router keçib", "İki router keçib (128−2)", "Paket itib", "Linux host"], 1, "Windows default TTL 128."),
         Q("q3", "Serial linkdə clock rate harada yazılır?", ["DTE tərəfdə", "DCE tərəfdə", "Hər ikisində", "Heç birində"], 1, "DCE saat siqnalını verir."),
     ],
-    [PT("t9-lab", "Laboratoriya 9B-ni tam qur", "ok", [
+    [PT("t16-lab", "Laboratoriya 9B-ni tam qur", "ok", [
         ("do", "2 × 2911, 2 × 2960, 2 PC; R1 G0/1 ↔ R2 G0/1 Cross-Over; IP planı."),
         ("cmd", "R1: ip route 192.168.2.0 255.255.255.0 10.0.0.2"), ("cmd", "R2: ip route 192.168.1.0 255.255.255.0 10.0.0.1"),
         ("cmd", "R1# show ip route · show ip route static · ping 192.168.2.10 source 192.168.1.1"),

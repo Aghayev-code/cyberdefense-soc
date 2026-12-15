@@ -169,7 +169,107 @@ PHYS_OPS = L(
     ],
 )
 
-LESSONS = (ETHERNET, CABLES, OTHER_MEDIA, DUPLEX, PHYS_OPS)
+SIGNALS = L(
+    "signals-standards", "Siqnal, bant genişliyi və Ethernet standartları",
+    "Fiziki qat bitləri siqnala çevirir: misdə elektrik gərginliyi, fiberdə işıq, Wi-Fi-da radio dalğası. Standart adı (məs. 1000BASE-T) sürəti, ötürmə üsulunu və mühiti göstərir. Bant genişliyi (bandwidth) — nəzəri maksimum; throughput — real ötürülən; goodput — protokol başlıqları çıxılandan sonra faydalı data.",
+    [
+        S("Standart adlarını oxumaq",
+          "1000BASE-T: 1000 — Mbit/s, BASE — baseband (bir siqnal kanalı), T — twisted pair (burulmuş cüt). SX/SR — qısa dalğa, multi-mode fiber; LX/LR — uzun dalğa, single-mode fiber. Mis Ethernet üçün maksimum seqment uzunluğu adətən 100 m-dir (90 m daimi kabel + 10 m patch kordlar).",
+          "Standart adı — avtomobil nömrəsi kimidir: kodu bilsəniz, sürəti və \"yol növünü\" (mis, fiber) dərhal anlayırsınız.",
+          table=[["Standart", "Sürət", "Mühit", "Maks. məsafə"], ["10BASE-T", "10 Mbit/s", "Cat3+ UTP", "100 m"], ["100BASE-TX", "100 Mbit/s", "Cat5 UTP", "100 m"], ["1000BASE-T", "1 Gbit/s", "Cat5e/6 UTP", "100 m"],
+                 ["10GBASE-T", "10 Gbit/s", "Cat6a/7", "100 m (Cat6-da ~55 m)"], ["1000BASE-SX", "1 Gbit/s", "Multi-mode fiber", "~550 m"], ["10GBASE-LR", "10 Gbit/s", "Single-mode fiber", "10 km"]]),
+        S("Siqnalın düşmənləri",
+          "• Attenuation (zəifləmə) — məsafə artdıqca siqnal zəifləyir; 100 m limiti buna görədir.\n• EMI/RFI — elektrik mühərrikləri, flüoresent lampalar, güc kabelləri yanında UTP-də xətalar.\n• Crosstalk (NEXT/FEXT) — qonşu cütlər arasında siqnal sızması; burulma və kateqoriya bunu azaldır.\n"
+          "• Səhv terminasiya — konnektorda cütlərin açılmış uzunluğu çox olanda.\nNəticə şəbəkədə CRC xətaları, yenidən göndərmələr və yavaşlıq kimi görünür — istifadəçi \"internet yavaşdır\" deyir.",
+          note="Throughput aşağıdırsa, əvvəl fiziki qatı yoxlayın: link sürəti (100 Mbit/s-ə düşüb?), duplex, CRC sayğacları. \"Yavaş şəbəkə\" şikayətlərinin xeyli hissəsi kabel/port problemidir.", kind="tip"),
+    ],
+    [
+        Q("q1", "1000BASE-T-də \"T\" nə deməkdir?", ["Terabit", "Twisted pair (burulmuş cüt mis)", "Token", "Fiber"], 1, "T — twisted pair."),
+        Q("q2", "Mis Ethernet seqmentinin standart maksimum uzunluğu?", ["10 m", "100 m", "550 m", "10 km"], 1, "90 m + 10 m patch."),
+        Q("q3", "Bandwidth 1 Gbit/s, fayl ötürülməsi ~940 Mbit/s. Fərqin əsas səbəbi?", ["Kabel xarabdır", "Protokol başlıqları və overhead (throughput < bandwidth)", "DNS", "Virus"], 1, "Ethernet/IP/TCP başlıqları."),
+        Q("q4", "Güc kabelləri ilə yan-yana çəkilmiş UTP-də CRC xətaları. Səbəb?", ["DHCP", "EMI — elektromaqnit müdaxiləsi", "VLAN", "Duplex"], 1, "Ayrı trassa və ya ekranlı kabel/fiber."),
+    ],
+    [PT("p3-speed", "Link sürətini və standartı müşahidə et", "ok", [
+        ("do", "Switch-ə PC-ni FastEthernet, digərini GigabitEthernet portuna qoşun."),
+        ("cmd", "Switch# show interfaces status"), ("look", "Speed sütunu: a-100 və a-1000 (a — auto-negotiation)."),
+        ("cmd", "Switch(config-if)# speed 10"), ("look", "Link yenidən qalxır, Speed: 10 — throughput-a təsirini PDU vaxtlarında görün."),
+    ], "Sürət və auto-negotiation-ı başa düşmək.")],
+)
+
+CABLING = L(
+    "structured-cabling", "Strukturlaşdırılmış kabel sistemi, T568A/B və kateqoriyalar",
+    "Ofis şəbəkəsində kabellər təsadüfi çəkilmir: iş yerindəki rozetka → divar içində daimi kabel → server otağında patch panel → patch kord → switch. Bu struktur (TIA-568) dəyişiklikləri asanlaşdırır və hər portun haraya getdiyini bilməyə imkan verir.",
+    [
+        S("T568A və T568B",
+          "RJ-45 konnektorunda 8 naqil (4 cüt). İki standart sıra var; fərq yalnız yaşıl və narıncı cütlərin yerindədir. Hər iki ucda eyni standart — straight-through; bir ucda A, digərində B — cross-over. Şirkətdə bir standart seçilir (adətən T568B) və hər yerdə ona əməl olunur.",
+          table=[["Pin", "T568A", "T568B"], ["1", "ağ-yaşıl", "ağ-narıncı"], ["2", "yaşıl", "narıncı"], ["3", "ağ-narıncı", "ağ-yaşıl"], ["4", "mavi", "mavi"], ["5", "ağ-mavi", "ağ-mavi"], ["6", "narıncı", "yaşıl"], ["7", "ağ-qəhvəyi", "ağ-qəhvəyi"], ["8", "qəhvəyi", "qəhvəyi"]]),
+        S("Kateqoriyalar və ekranlama",
+          "Cat5e — 1 Gbit/s; Cat6 — 1 Gbit/s (10G qısa məsafədə); Cat6a — 10 Gbit/s 100 m; Cat8 — 25/40 Gbit/s data center-də 30 m. UTP — ekransız; F/UTP, S/FTP — folqa/hörgü ekranlı (sənaye, EMI çox olan yerlər; düzgün torpaqlama tələb edir). Plenum kabel — havalandırma boşluqlarında yanğın zamanı az tüstü verən örtük.",
+          "Patch panel — mehmanxananın açar lövhəsi: hər otağın (rozetkanın) öz nömrəli yeri var, açarı (patch kordu) istədiyiniz \"resepşnə\" (switch portuna) bağlayırsınız.",
+          code="Etiketləmə nümunəsi:  Rozetka 2-14-B  →  Patch panel PP2 port 14  →  SW-2F-01 Gi1/0/14\n(2-ci mərtəbə, 14-cü rozetka, B portu)"),
+        S("MDF, IDF və SOC",
+          "MDF (main distribution frame) — əsas server/rabitə otağı; IDF — mərtəbə kabinetləri. Fiziki giriş nəzarəti (kilid, kamera, giriş logu) bu otaqlar üçün kritikdir: switch-ə fiziki girişi olan şəxs konsol, SPAN və ya \"inline\" cihaz qoşa bilər.",
+          note="Etiketsiz kabel sistemi insident zamanı \"bu port hansı otaqdadır?\" sualını saatlarla cavabsız qoyur. Yaxşı sənədləşdirmə — həm də təhlükəsizlik nəzarətidir.", kind="soc"),
+    ],
+    [
+        Q("q1", "T568A ilə T568B arasında fərq?", ["Tamamilə fərqlidir", "Yaşıl və narıncı cütlərin yerləri dəyişir", "Mavi cüt", "Fərq yoxdur"], 1, "Pin 1,2 ↔ 3,6."),
+        Q("q2", "Bir ucu T568A, digəri T568B olan kabel?", ["Straight-through", "Cross-over", "Rollover", "Fiber"], 1, "A–B = cross-over."),
+        Q("q3", "10 Gbit/s-i 100 m-ə qədər mis üzərində zəmanətlə dəstəkləyən minimum kateqoriya?", ["Cat5e", "Cat6", "Cat6a", "Cat3"], 2, "Cat6a."),
+        Q("q4", "IDF otağına fiziki giriş niyə SOC üçün vacibdir?", ["Vacib deyil", "Fiziki girişlə switch-ə konsol, SPAN və ya gizli cihaz qoşmaq olar", "Sərin olsun deyə", "DNS üçün"], 1, "Fiziki təhlükəsizlik."),
+    ],
+    [PT("p3-cable", "Kabel tiplərini topologiyada sına", "ok", [
+        ("do", "PC–Switch Copper Straight-Through, Switch–Switch və PC–PC Copper Cross-Over ilə qoşun; sonra səhv tipləri sınayın."),
+        ("look", "Müasir PT cihazlarında Auto-MDIX səbəbilə səhv tip də işləyə bilər — portda (config-if) no mdix auto ilə fərqi görün."),
+        ("check", "Link işıqları: yaşıl — link var; qırmızı — yoxdur."),
+    ], "Kabel tiplərinin və Auto-MDIX-in təsirini görmək.")],
+)
+
+FIBER = L(
+    "fiber-transceivers", "Fiber, transiverlər (SFP) və optik diaqnostika",
+    "Fiber işıqla data ötürür: EMI-yə həssas deyil, uzun məsafə və yüksək sürət verir. Switch-də fiber portlar adətən dəyişdirilə bilən transiver modulları (SFP, SFP+, QSFP) ilə işləyir. Modul, fiber tipi və dalğa uzunluğu hər iki ucda uyğun olmalıdır.",
+    [
+        S("Single-mode və multi-mode",
+          "Multi-mode (MMF, 50/62.5 µm nüvə, OM3/OM4, narıncı/aqua örtük) — bina daxili, yüzlərlə metr, 850 nm. Single-mode (SMF, 9 µm nüvə, OS2, sarı örtük) — binalar arası və şəhərlərarası, kilometrlərlə, 1310/1550 nm. Konnektorlar: LC (kiçik, ən geniş yayılmış), SC (kvadrat), MPO (çoxlif, 40/100G).",
+          table=[["Modul", "Sürət", "Nümunə"], ["SFP", "1 Gbit/s", "1000BASE-SX / LX"], ["SFP+", "10 Gbit/s", "10GBASE-SR / LR"], ["SFP28", "25 Gbit/s", "25GBASE-SR"], ["QSFP+ / QSFP28", "40 / 100 Gbit/s", "Data center uplink"]]),
+        S("Optik diaqnostika (DOM)",
+          "Transiverlər güc səviyyəsini ölçür (Digital Optical Monitoring): Tx (göndərilən) və Rx (qəbul edilən) dBm. Rx çox aşağıdırsa (məs. −20 dBm, normal −3…−10) — çirkli konnektor, əyilmiş kabel, uzun məsafə və ya səhv modul. Fiber konnektorlarını təmizləmək ən sadə və ən effektiv həll yoludur.",
+          code="SW-CORE# show interfaces te1/0/49 transceiver\n                 Temperature  Voltage  Tx Power  Rx Power\nPort             (Celsius)    (Volts)  (dBm)     (dBm)\nTe1/0/49         34.1         3.29     -2.4      -19.8   <-- çox aşağı",
+          note="Lazer şüasına (xüsusən single-mode) birbaşa baxmayın — görünməz infraqırmızı işıq gözə zərər verə bilər. Fiber təhlükəsizlik qaydası: aktiv portun ucuna baxmamaq.", kind="warn"),
+    ],
+    [
+        Q("q1", "İki bina arası 8 km-lik link üçün hansı fiber?", ["Multi-mode OM3", "Single-mode OS2", "Cat6a", "Coax"], 1, "Uzun məsafə — SMF."),
+        Q("q2", "Bir ucda 10GBASE-SR, digər ucda 10GBASE-LR modul. Nəticə?", ["İşləyir", "İşləmir — fərqli dalğa uzunluğu və fiber tipi", "Yarı sürətdə", "Yalnız gecə"], 1, "Uyğun olmalıdır."),
+        Q("q3", "Rx Power −19.8 dBm. İlk yoxlanılacaq şey?", ["DNS", "Konnektorların təmizliyi və kabel əyilməsi", "VLAN", "Parol"], 1, "Çirk ən çox rast gəlinən səbəbdir."),
+    ],
+    [PT("p3-fiber", "Fiber link qur", "ok", [
+        ("do", "İki switch (2960 və ya 3560) — Physical tab-da fiber modulu (GLC-LH-SMD və ya oxşar) əlavə edin (cihazı söndürüb)."),
+        ("do", "Fiber kabel ilə Gi0/1 ↔ Gi0/1 qoşun."), ("cmd", "show interfaces gi0/1 status"),
+        ("look", "Type sütununda fiber modul tipi və link connected."),
+    ], "Fiber portun və transiverin necə qoşulduğunu görmək.", "PT-də DOM (transceiver güc səviyyələri) yoxdur — real cihazda show interfaces transceiver.")],
+)
+
+TROUBLE = L(
+    "phys-troubleshooting", "Fiziki qat problemlərinin sistemli həlli",
+    "Şəbəkə problemində aşağıdan yuxarı (bottom-up) yanaşma: əvvəl fiziki qat — link var? sürət/duplex düzdür? xətalar artır? Yalnız sonra IP, DNS, tətbiq. \"Kabeli yoxla\" zarafat deyil — ən çox vaxt qənaət edən addımdır.",
+    [
+        S("Addım-addım",
+          "1) Link işığı və interfeys statusu (connected / notconnect / err-disabled / disabled).\n2) show interfaces: \"is up, line protocol is up\"? Sürət/duplex.\n3) Sayğaclar: CRC, input errors, runts, giants, late collisions — sayğacları sıfırlayıb (clear counters) artıb-artmadığını izləyin.\n"
+          "4) Kabel testi: kabel tester və ya switch-in TDR funksiyası (test cable-diagnostics tdr interface gi1/0/5) — açıq/qısa qapanmış cüt və məsafə.\n5) Başqa port/kabel/patch kord ilə əvəzləmə (swap test).\n6) Dəyişikliyi və nəticəni sənədləşdirmək.",
+          table=[["Simptom", "Ehtimal səbəb"], ["notconnect", "Kabel qoşulmayıb/qırılıb, cihaz sönülüdür"], ["err-disabled", "Port security, BPDU guard, link flap"], ["CRC artır", "Kabel, konnektor, EMI, duplex mismatch"],
+                 ["late collisions", "Duplex mismatch, çox uzun kabel"], ["Link 100 Mbit/s-də (1G gözlənirdi)", "Bir cüt zədəlidir (1G 4 cüt istifadə edir)"], ["Link tez-tez up/down (flap)", "Zəif konnektor, PoE problemi, NIC enerji qənaəti"]],
+          code="SW1# show interfaces gi1/0/5 | include line protocol|duplex|CRC|collisions\nGigabitEthernet1/0/5 is up, line protocol is up (connected)\n  Full-duplex, 100Mb/s, media type is 10/100/1000BaseTX\n     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored\nSW1# test cable-diagnostics tdr interface gi1/0/5\nSW1# show cable-diagnostics tdr interface gi1/0/5\nGi1/0/5  auto  Pair A  42 m  Normal | Pair B  42 m  Normal | Pair C  17 m  Open | Pair D  42 m  Normal"),
+        S("SOC baxışı: fiziki hadisələr loglarda",
+          "%LINK-3-UPDOWN və %LINEPROTO-5-UPDOWN — port qalxdı/düşdü. Gecə istifadə olunmayan portda link up — yeni cihaz qoşulub (rogue device, LAN tap, \"drop box\"). Eyni portda MAC dəyişikliyi — cihaz əvəz edilib. İstifadə olunmayan portlar shutdown + qeyd olunmuş VLAN-da saxlanılmalıdır.",
+          note="Modul 4-də port security və Modul 15-də DTP hadisələri ilə bu loglar birləşir: fiziki qat hadisəsi çox vaxt təhlükəsizlik insidentinin ilk izidir.", kind="soc"),
+    ],
+    [
+        Q("q1", "1 Gbit/s gözlənən link 100 Mbit/s-də qalxır. Ehtimal səbəb?", ["DNS", "Kabelin bir cütü zədəlidir (1G 4 cüt tələb edir)", "VLAN səhvdir", "DHCP"], 1, "100 Mbit/s 2 cütlə işləyir."),
+        Q("q2", "TDR testi \"Pair C 17 m Open\" göstərir. Nə deməkdir?", ["Hər şey normaldır", "C cütü 17 m-də qırılıb/açıqdır", "17 m kabel lazımdır", "Port söndürülüb"], 1, "Qırılma yeri."),
+        Q("q3", "Gecə 02:00-da istifadə olunmayan konfrans otağı portunda %LINK-3-UPDOWN up. Nə edirsiniz?", ["Heç nə", "Hansı MAC/cihaz qoşulduğunu yoxlamaq, portu izləmək və şübhəlidirsə bağlamaq", "Switch-i yenidən başlatmaq", "DNS"], 1, "Rogue device ehtimalı."),
+    ],
+)
+
+LESSONS = (ETHERNET, SIGNALS, CABLES, CABLING, OTHER_MEDIA, FIBER, DUPLEX, PHYS_OPS, TROUBLE)
 
 FAQ = (
     ("Bu gün Cross-Over kabel hələ də lazımdırmı?", "Real avadanlıqda Auto-MDIX sayəsində əksər hallarda yox. Amma (1) köhnə cihazlarda, (2) Packet Tracer-də, (3) imtahanlarda qaydanı bilmək lazımdır. Qayda: eyni qrup → Cross-Over, fərqli qrup → Straight-Through."),
@@ -202,6 +302,14 @@ LAB = (
       explanation="Onlarla km üçün lazerli single-mode fiber."),
     T("p10", "evidence", "Serial linkdə R1 DCE tərəfdir. clock rate əmri harada yazılır?", options=("R1-də", "R2-də (DTE)", "Hər ikisində", "Switch-də"), correct=0,
       explanation="Saat siqnalını DCE verir — clock rate R1-də yazılır."),
+    T("p11", "evidence", "TDR nəticəsinə görə kabelin problemi harada və hansı cütdədir? (məsafəni metrlə yazın)", "Pair C 17 m-də Open — kabel ~17 m-də zədələnib (məs. mebel altında əzilib); 1G link buna görə 100 Mbit/s-ə düşür.",
+      accept=("17", "17 m", "17m"), evidence="SW1# show cable-diagnostics tdr interface gi1/0/5\nInterface Speed Local pair Pair length  Remote pair Pair status\nGi1/0/5   100M  Pair A     42  +/- 2 m Pair A      Normal\n                Pair B     42  +/- 2 m Pair B      Normal\n                Pair C     17  +/- 2 m Pair C      Open\n                Pair D     42  +/- 2 m Pair D      Normal"),
+    T("p12", "evidence", "Transiver çıxışına görə Te1/0/49 linkində problem nədir?", "Rx Power −19.8 dBm — normal aralıqdan (−3…−10 dBm) çox aşağı: çirkli konnektor, əyilmə və ya uyğunsuz modul. Tx normaldır.",
+      options=("Temperatur yüksəkdir", "Qəbul edilən optik güc (Rx) çox aşağıdır", "Gərginlik səhvdir", "Problem yoxdur"), correct=1,
+      evidence="SW-CORE# show interfaces te1/0/49 transceiver\n           Temperature  Voltage  Tx Power  Rx Power\nTe1/0/49   34.1 C       3.29 V   -2.4 dBm  -19.8 dBm\nTe1/0/50   33.8 C       3.30 V   -2.3 dBm  -4.1 dBm"),
+    T("p13", "evidence", "Gecə bu loglar görünür. Ən uyğun reaksiya?", "Istifadə olunmayan portda gecə link up və yeni MAC — rogue device şübhəsi: MAC/vendor-u yoxlamaq, fiziki yoxlama, portu bağlamaq, eskalasiya.",
+      options=("Heç nə — link up normaldır", "Rogue cihaz şübhəsi: MAC-ı və otağı yoxlamaq, portu shutdown etmək, eskalasiya", "Switch-i yenidən başlatmaq", "DHCP-ni söndürmək"), correct=1,
+      evidence="*Dec 15 02:14:51: %LINK-3-UPDOWN: Interface FastEthernet0/23, changed state to up\n*Dec 15 02:14:52: %LINEPROTO-5-UPDOWN: Line protocol on Interface FastEthernet0/23, changed state to up\nSW1# show mac address-table interface fa0/23\n  10    b827.eb4a.1c90    DYNAMIC     Fa0/23     (OUI: Raspberry Pi Foundation)\nQeyd: Fa0/23 — anbar otağı, port inventarda \"istifadə olunmur\""),
 )
 
 SOC = Soc(
