@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.permissions import Permission, has_permission
 from app.db.session import get_db
+from app.db.workspace_scope import set_workspace
 from app.models import User, UserSession
 from app.services import audit, auth
 from app.services.audit import AuditAction
@@ -29,7 +30,9 @@ def get_current_session(
     return session
 
 
-def get_current_user(session: UserSession = Depends(get_current_session)) -> User:
+def get_current_user(session: UserSession = Depends(get_current_session), db: Session = Depends(get_db)) -> User:
+    # From here on every query in this request only sees the user's own workspace.
+    set_workspace(db, session.user.workspace_id)
     return session.user
 
 

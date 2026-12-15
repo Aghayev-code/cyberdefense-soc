@@ -13,6 +13,7 @@ from app.api.routes.alerts import _user_ref
 from app.core.enums import IncidentStatus
 from app.core.permissions import Permission, has_permission
 from app.db.session import get_db
+from app.db.workspace_scope import same_workspace
 from app.detection import mitre
 from app.models import Alert, Case, CaseEntry, Incident, Investigation, Report, User
 from app.schemas.common import StrictModel
@@ -160,7 +161,8 @@ def edit_incident(public_id: str, body: IncidentEditBody, request: Request,
     changed: list[str] = []
     data = body.model_dump(exclude_unset=True)
     if "owner_id" in data:
-        owner = db.scalar(select(User).where(User.public_id == data.pop("owner_id"))) if body.owner_id else None
+        owner = db.scalar(select(User).where(User.public_id == data.pop("owner_id"),
+                                             same_workspace(db, User.workspace_id))) if body.owner_id else None
         if body.owner_id and (owner is None or not owner.is_active):
             raise api_error(404, "not_found", "Analyst not found.")
         if (owner.id if owner else None) != inc.owner_id:

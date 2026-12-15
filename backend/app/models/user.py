@@ -48,6 +48,9 @@ class User(Base):
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
     mentor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # Which workspace's SOC data this user works in (1 = the shared team workspace).
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"), index=True,
+                                              server_default="1", default=1)
 
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)

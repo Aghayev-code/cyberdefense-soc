@@ -14,6 +14,7 @@ from app.core.enums import AlertStatus, Severity
 from app.core.permissions import Permission, has_permission
 from app.core.time import utcnow
 from app.db.session import get_db
+from app.db.workspace_scope import same_workspace
 from app.detection import mitre
 from app.detection.engine import logic_summary
 from app.models import Alert, AlertActivity, Event, Investigation, User, alert_events
@@ -247,7 +248,8 @@ def _audit(db: Session, request: Request, user: User, action: str, alert: Alert,
 def _resolve_assignee(db: Session, public_id: str | None) -> User | None:
     if public_id is None:
         return None
-    u = db.scalar(select(User).where(User.public_id == public_id, User.is_active.is_(True), User.is_system_account.is_(False)))
+    u = db.scalar(select(User).where(User.public_id == public_id, User.is_active.is_(True), User.is_system_account.is_(False),
+                                     same_workspace(db, User.workspace_id)))
     if u is None or not has_permission(u.role, Permission.ALERTS_TRIAGE):
         raise api_error(422, "invalid_assignee", "The selected user cannot work alerts.")
     return u
@@ -359,7 +361,8 @@ def bulk(body: BulkBody, request: Request, user: User = Depends(require_permissi
 
 @router.get("/analysts")
 def analysts(_: User = Depends(require_permission(Permission.ALERTS_READ)), db: Session = Depends(get_db)):
-    users = [u for u in db.scalars(select(User).where(User.is_active.is_(True), User.is_system_account.is_(False)).order_by(User.full_name))
+    users = [u for u in db.scalars(select(User).where(User.is_active.is_(True), User.is_system_account.is_(False),
+                                                   same_workspace(db, User.workspace_id)).order_by(User.full_name))
              if has_permission(u.role, Permission.ALERTS_TRIAGE)]
     open_counts = dict(db.execute(select(Alert.assigned_to_id, func.count()).where(
         Alert.status.in_([s.value for s in svc.OPEN_STATUSES])).group_by(Alert.assigned_to_id)).all())

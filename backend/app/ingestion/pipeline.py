@@ -106,6 +106,8 @@ def ingest(db: Session, settings: Settings, req: IngestRequest, user: User | Non
             **values,
             "public_id": _event_id(),
             "batch_id": batch.id,
+            # Bulk inserts bypass the ORM's automatic workspace stamp: events follow their batch.
+            "workspace_id": batch.workspace_id,
             "record_number": rec.number,
             "origin": req.origin.value,
             "category": req.category.value,

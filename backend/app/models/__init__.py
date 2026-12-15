@@ -23,8 +23,12 @@ from app.models.soc import (
     alert_events,
 )
 from app.models.user import User, UserSession
+from app.models.workspace import TEAM_WORKSPACE_ID, Workspace, WorkspaceScoped
 
 __all__ = [
+    "TEAM_WORKSPACE_ID",
+    "Workspace",
+    "WorkspaceScoped",
     "TrackAttempt",
     "WrittenAnswer",
     "Alert",
@@ -57,3 +61,6 @@ __all__ = [
     "UserSession",
     "alert_events",
 ]
+
+# Registers the automatic workspace filter on every ORM session.
+import app.db.workspace_scope  # noqa: E402,F401

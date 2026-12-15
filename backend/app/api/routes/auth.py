@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
@@ -20,10 +22,12 @@ from app.schemas.auth import (
     SignupRequest,
 )
 from app.services.accounts import check_new_account, mentor_for_juniors
+from app.services.workspaces import create_personal_workspace, seed_starter_data
 from app.services import audit, auth
 from app.services.audit import AuditAction
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
 
 GENERIC_LOGIN_ERROR = (
     "Sign-in failed. Check your username and password. "
@@ -122,11 +126,18 @@ def signup(
     )
     db.add(user)
     db.flush()
+    # Self-registered analysts work in their own workspace: nobody else sees their alerts or cases.
+    create_personal_workspace(db, user)
     token, _ = auth._create_session(db, settings, user, request)
     user.last_login_at = utcnow()
     audit.record(db, action=AuditAction.SIGNUP, outcome="success", request=request, actor=user,
                  target_type="user", target_id=user.public_id, details={"username": username})
     db.commit()
+    try:
+        seed_starter_data(db, settings, user)
+    except Exception:  # the account is usable without starter data; scenarios still generate their own
+        db.rollback()
+        logger.exception("Starter data for workspace %s failed", user.workspace_id)
     _set_session_cookie(response, settings, token)
     return current_user_payload(user)
 

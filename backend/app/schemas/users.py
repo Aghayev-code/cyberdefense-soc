@@ -41,6 +41,7 @@ class AdminUser(BaseModel):
     active_sessions: int
     is_you: bool
     is_owner: bool
+    workspace: str  # "team" or "personal"
 
 
 class TemporaryPasswordResponse(BaseModel):

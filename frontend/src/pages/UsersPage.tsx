@@ -155,7 +155,9 @@ export function UsersPage() {
                           {ROLES.map((r) => <option key={r.value} value={r.value}>{ROLE_SHORT[r.value]}</option>)}
                         </Select>
                       )}
-                      <div className="mt-1 text-xs text-fg-subtle">{u.job_title}</div>
+                      <div className="mt-1 text-xs text-fg-subtle">
+                        {u.job_title} · {u.workspace === 'team' ? 'Team workspace' : 'Personal workspace'}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1 [&>span]:whitespace-nowrap">

@@ -13,6 +13,7 @@ from app.api.routes.alerts import _user_ref
 from app.core.permissions import Permission, has_permission
 from app.core.time import utcnow
 from app.db.session import get_db
+from app.db.workspace_scope import same_workspace
 from app.models import Shift, User
 from app.schemas.common import StrictModel
 from app.services import audit
@@ -71,7 +72,7 @@ def end(body: EndBody, request: Request, user: User = Depends(require_permission
         raise api_error(409, "no_active_shift", "You have no active shift.")
     to = None
     if body.handover_to:
-        to = db.scalar(select(User).where(User.public_id == body.handover_to))
+        to = db.scalar(select(User).where(User.public_id == body.handover_to, same_workspace(db, User.workspace_id)))
         if to is None or not to.is_active or to.id == user.id:
             raise api_error(422, "invalid_recipient", "Choose another active analyst for the handover.")
     try:

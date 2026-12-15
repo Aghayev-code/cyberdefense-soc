@@ -13,7 +13,7 @@ function row(over: Partial<AdminUser> = {}): AdminUser {
     job_title: 'Platform Administrator', role: 'admin', role_label: 'Platform Administrator', is_active: true,
     must_change_password: false, onboarding_completed: true, locked: false, locked_until: null, failed_login_attempts: 0,
     last_login_at: '2026-12-15T09:00:00Z', password_changed_at: null, created_at: '2026-12-01T09:00:00Z',
-    active_sessions: 1, is_you: true, is_owner: false, ...over,
+    active_sessions: 1, is_you: true, is_owner: false, workspace: 'team', ...over,
   }
 }
 

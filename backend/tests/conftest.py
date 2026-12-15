@@ -38,6 +38,15 @@ def _reset_rate_limits():
 _PG_URL = os.environ.get("TEST_DATABASE_URL")
 
 
+def _team_workspace(engine):
+    """The migration creates the shared team workspace (id 1); create_all does not."""
+    from app.models import Workspace
+
+    with sessionmaker(bind=engine)() as s:
+        s.add(Workspace(name="CYBERDEFENSE SOC Team", kind="team"))  # first row -> id 1
+        s.commit()
+
+
 @pytest.fixture
 def db_engine(tmp_path):
     if _PG_URL:
@@ -46,11 +55,13 @@ def db_engine(tmp_path):
         engine = build_engine(Settings(database_url=_PG_URL).database_url)
         Base.metadata.drop_all(engine)
         Base.metadata.create_all(engine)
+        _team_workspace(engine)
         yield engine
         engine.dispose()
         return
     engine = build_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
+    _team_workspace(engine)
     yield engine
     engine.dispose()
 

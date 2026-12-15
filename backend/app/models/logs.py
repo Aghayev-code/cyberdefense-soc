@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time import utcnow
 from app.db.base import Base
+from app.models.workspace import WorkspaceScoped
 from app.db.types import UTCDateTime
 
 
@@ -20,7 +21,7 @@ def _event_id() -> str:
     return f"EVT-{uuid.uuid4().hex[:12].upper()}"
 
 
-class IngestionBatch(Base):
+class IngestionBatch(WorkspaceScoped, Base):
     """One ingestion job: an uploaded file, a sample dataset load or a generator run."""
 
     __tablename__ = "ingestion_batches"
@@ -70,7 +71,7 @@ class IngestionError(Base):
     batch: Mapped[IngestionBatch] = relationship(back_populates="errors")
 
 
-class Event(Base):
+class Event(WorkspaceScoped, Base):
     """Normalized security event. `raw_message` always holds the original record unchanged."""
 
     __tablename__ = "events"

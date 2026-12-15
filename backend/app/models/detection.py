@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.time import utcnow
 from app.db.base import Base
+from app.models.workspace import WorkspaceScoped
 from app.db.types import UTCDateTime
 
 
@@ -54,7 +55,7 @@ class DetectionRule(Base):
     updated_by = relationship("User")
 
 
-class DetectionRun(Base):
+class DetectionRun(WorkspaceScoped, Base):
     __tablename__ = "detection_runs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -73,7 +74,7 @@ class DetectionRun(Base):
     triggered_by = relationship("User")
 
 
-class SimulatedActivity(Base):
+class SimulatedActivity(WorkspaceScoped, Base):
     """Ground truth for injected lab activity. Never serialized to clients before an investigation is submitted."""
 
     __tablename__ = "simulated_activities"

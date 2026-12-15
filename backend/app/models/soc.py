@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.enums import AlertStatus, IncidentStatus, InvestigationStatus
 from app.core.time import utcnow
 from app.db.base import Base
+from app.models.workspace import WorkspaceScoped
 from app.db.types import UTCDateTime
 
 alert_events = Table(
@@ -32,7 +33,7 @@ def _pid(prefix: str):
     return lambda: f"{prefix}-{uuid.uuid4().hex[:10].upper()}"
 
 
-class Alert(Base):
+class Alert(WorkspaceScoped, Base):
     __tablename__ = "alerts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -100,7 +101,7 @@ class AlertActivity(Base):
     actor = relationship("User")
 
 
-class Investigation(Base):
+class Investigation(WorkspaceScoped, Base):
     __tablename__ = "investigations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -147,7 +148,7 @@ class Investigation(Base):
     evidence = relationship("EvidenceItem", back_populates="investigation", order_by="EvidenceItem.collected_at")
 
 
-class EvidenceItem(Base):
+class EvidenceItem(WorkspaceScoped, Base):
     """Evidence is immutable once collected: corrections are made by retracting (with a reason) and collecting again."""
 
     __tablename__ = "evidence_items"
@@ -205,7 +206,7 @@ incident_alerts = Table(
 )
 
 
-class Incident(Base):
+class Incident(WorkspaceScoped, Base):
     """A confirmed security incident, raised when an investigation is escalated (Phase 6)."""
 
     __tablename__ = "incidents"
@@ -278,7 +279,7 @@ case_evidence = Table(
 )
 
 
-class Case(Base):
+class Case(WorkspaceScoped, Base):
     __tablename__ = "cases"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -322,7 +323,7 @@ class CaseEntry(Base):
     actor = relationship("User")
 
 
-class Report(Base):
+class Report(WorkspaceScoped, Base):
     """An incident/case report. Narrative sections are written by the analyst; factual sections are
     assembled from stored records when the report is rendered."""
 
@@ -348,7 +349,7 @@ class Report(Base):
     created_by = relationship("User")
 
 
-class Shift(Base):
+class Shift(WorkspaceScoped, Base):
     __tablename__ = "shifts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

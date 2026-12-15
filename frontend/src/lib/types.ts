@@ -1306,6 +1306,7 @@ export interface AdminUser {
   active_sessions: number
   is_you: boolean
   is_owner: boolean
+  workspace: 'team' | 'personal'
 }
 
 export interface NewUserInput {

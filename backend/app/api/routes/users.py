@@ -14,7 +14,7 @@ from app.core.permissions import ROLE_LABELS, Permission, Role
 from app.core.security import generate_temporary_password, hash_password
 from app.core.time import utcnow
 from app.db.session import get_db
-from app.models import User, UserSession
+from app.models import TEAM_WORKSPACE_ID, User, UserSession
 from app.schemas.users import AdminUser, RoleChange, TemporaryPasswordResponse, UserCreate
 from app.services import audit
 from app.services.audit import AuditAction
@@ -72,6 +72,7 @@ def _payload(user: User, me: User, sessions: int) -> AdminUser:
         active_sessions=sessions,
         is_you=user.id == me.id,
         is_owner=is_owner(user),
+        workspace="team" if user.workspace_id == TEAM_WORKSPACE_ID else "personal",
     )
 
 
