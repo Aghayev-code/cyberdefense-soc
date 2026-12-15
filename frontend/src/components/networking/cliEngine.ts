@@ -63,7 +63,7 @@ export function initialCli(): CliState {
     'Gi0/1': { desc: 'UPLINK-R1', link: true, mac: '000c.29aa.1001', swmode: 'trunk', native: 99, allowed: '10,30,40,99' },
   }
   const names = [...Array.from({ length: 24 }, (_, i) => `Fa0/${i + 1}`), 'Gi0/1', 'Gi0/2']
-  const vlans = { 1: 'default', 10: 'USERS', 30: 'GUEST', 40: 'PRINTERS', 99: 'NATIVE' }
+  const vlans = { 1: 'default', 10: 'USERS', 30: 'GUEST', 40: 'PRINTERS', 99: 'NATIVE', 100: 'MGMT' }
   return { mode: 'priv', iface: null, ports: names.map((n) => mk(n, special[n])), macCleared: false, vlans, vlanEdit: null }
 }
 

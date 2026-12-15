@@ -284,8 +284,8 @@ CAPTURE = (
       ("DTP", ("Version: 1", "Domain: (boş)", "Status: 0x03 (Access/Desirable)", "DTP type: 802.1Q", "Neighbor: 02:42:ac:11:00:17"))),
     P(7, "83461.012", "00:19:e8:a4:88:11", "01:00:0c:cc:cc:cc", "DTP", 60, "Dynamic Trunk Protocol — Status: TRUNK/DESIRABLE (SW1 Fa0/17 cavabı)",
       ("Ethernet II", ("Source: 00:19:e8:a4:88:11", "Destination: 01:00:0c:cc:cc:cc")), ("DTP", ("Status: 0x83 (Trunk/Desirable)", "DTP type: 802.1Q"))),
-    P(8, "83470.300", "192.168.10.77", "10.99.0.2", "TCP", 70, "51544 → 22 [SYN] — 802.1Q VLAN 99 (trunk portundan management VLAN-a)",
-      ("Ethernet II", ("Source: 02:42:ac:11:00:17", "Type: 802.1Q Virtual LAN (0x8100)")), ("802.1Q Virtual LAN", ("ID: 99",)),
+    P(8, "83470.300", "192.168.10.77", "10.99.0.2", "TCP", 70, "51544 → 22 [SYN] — 802.1Q VLAN 100 (trunk portundan management VLAN-a)",
+      ("Ethernet II", ("Source: 02:42:ac:11:00:17", "Type: 802.1Q Virtual LAN (0x8100)")), ("802.1Q Virtual LAN", ("ID: 100",)),
       ("IPv4", ("Source: 192.168.10.77", "Destination: 10.99.0.2")), ("TCP", ("Source port: 51544", "Destination port: 22", "Flags: SYN"))),
     P(9, "83475.900", "192.168.10.77", "192.168.40.15", "ICMP", 82, "Echo (ping) request — double-tagged 802.1Q (1 → 40)",
       ("Ethernet II", ("Source: 02:42:ac:11:00:17", "Type: 802.1Q Virtual LAN (0x8100)")), ("802.1Q Virtual LAN", ("ID: 1", "(xarici tag — native VLAN)")),
@@ -314,7 +314,7 @@ LAB = (
     T("v11", "capture", "Paket 2-də (router-dən sonra) VLAN ID və TTL nədir?", "ID 30, TTL 127 — router frame-i yeni tag ilə eyni kabeldən geri göndərib və TTL-i 1 azaldıb (Router-on-a-Stick).",
       options=("ID 10, TTL 128", "ID 30, TTL 127", "ID 30, TTL 128", "Tag yoxdur, TTL 127"), correct=1, hint="Filtr: vlan.id == 30"),
     T("v12", "capture", "Paket 5-də (CDP) SW1 qonşuya hansı native VLAN-ı elan edir?", "CDP Native VLAN: 99. Qarşı tərəf fərqli dəyər görsə, NATIVE_VLAN_MISMATCH yazacaq.", accept=("99",), hint="Filtr: cdp"),
-    T("v13", "capture", "Paket 6–9: 02:42:ac:11:00:17 MAC-ı ilə cihaz nə edir?", "Əvvəl DTP Desirable göndərib portu trunk-a çevirir (6–7), sonra tag-lı frame ilə management VLAN 99-a SSH açmağa çalışır (8) və double-tagged (1 → 40) frame göndərir (9). MAC-ın 02 ilə başlaması locally administered — virtual maşın/alət.",
+    T("v13", "capture", "Paket 6–9: 02:42:ac:11:00:17 MAC-ı ilə cihaz nə edir?", "Əvvəl DTP Desirable göndərib portu trunk-a çevirir (6–7), sonra tag-lı frame ilə management VLAN 100-ə SSH açmağa çalışır (8) və double-tagged (1 → 40) frame göndərir (9). MAC-ın 02 ilə başlaması locally administered — virtual maşın/alət.",
       options=("Adi printer trafiki", "DTP ilə trunk qurub VLAN hopping edir (switch spoofing + double tagging)", "STP root seçkisi", "DHCP sorğusu"), correct=1, hint="Filtr: dtp, sonra vlan"),
     T("v14", "capture", "Paket 9-da hədəf (daxili) VLAN ID neçədir?", "Xarici tag 1 (native), daxili tag 40 (PRINTERS). Birinci switch xarici tag-ı silir, ikincisi daxili tag ilə frame-i VLAN 40-a çatdırır — birtərəfli.", accept=("40",), hint="Paket 9 → ikinci 802.1Q bölməsi"),
     T("v15", "evidence", "Fa0/5 portu hansı VLAN-dadır?", "Fa0/5 VLAN 20 (IT) sətrindədir. (V1 tapşırığı.)", accept=("20", "vlan 20", "vlan20"),
@@ -368,7 +368,7 @@ SOC = Soc(
 )
 
 MODULE = TrackModule(
-    key="vlan-routing", num=15, category="enterprise", title="VLAN & Trunk", title_az="VLAN və Trunk", icon="🧱",
+    key="vlan-routing", num=15, category="enterprise", title="VLAN & Trunk", title_az="VLAN və Trunk", icon="🧩",
     summary="VLAN və broadcast domain, access/trunk portlar və 802.1Q tag, native və allowed VLAN-lar, DTP, Router-on-a-Stick və L3 switch SVI, Laboratoriya 9A, seqmentasiya və ACL, "
             "troubleshooting, Break/Fix #9A, Incident #9, VLAN hopping (switch spoofing, double tagging) və switch loglarının SOC analizi.",
     lessons=LESSONS, faq=FAQ, lab=LAB, capture=CAPTURE, cli="sw1",
