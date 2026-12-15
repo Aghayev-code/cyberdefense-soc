@@ -1,10 +1,10 @@
 /**
  * Cisco IOS-style CLI simulator of the synthetic lab switch SW1 (Catalyst 2960-like, 24 x Fa + 2 x Gi).
  * Pure functions: run(line, state) -> [output lines, next state]. Nothing is executed on a real device.
- * Outputs are what the Networking modules 3 and 4 lab tasks are answered from; keep them in step with the backend.
+ * Outputs are what the Networking modules 3, 4, 9, 15, 18 and 19 lab tasks are answered from; keep them in step with the backend.
  */
 
-export type Mode = 'user' | 'priv' | 'config' | 'if'
+export type Mode = 'user' | 'priv' | 'config' | 'if' | 'vlan'
 
 interface Port {
   name: string            // Fa0/1
@@ -19,6 +19,11 @@ interface Port {
   opSpeed: string
   mac: string             // MAC of the attached device ('' = none)
   psec: boolean
+  vlan: number            // access VLAN
+  swmode: 'access' | 'trunk' | 'desirable'
+  native: number          // trunk native VLAN
+  allowed: string         // trunk allowed VLANs ('1-4094' = all)
+  nonegotiate: boolean    // DTP off
 }
 
 export interface CliState {
@@ -26,6 +31,8 @@ export interface CliState {
   iface: string | null
   ports: Port[]
   macCleared: boolean
+  vlans: Record<number, string>
+  vlanEdit: number | null
 }
 
 const HOST = 'SW1'
@@ -34,31 +41,42 @@ function mk(n: string, partial: Partial<Port> = {}): Port {
   const gi = n.startsWith('Gi')
   return {
     name: n, long: (gi ? 'GigabitEthernet' : 'FastEthernet') + n.slice(2), desc: '', admin: true, link: false, errDisabled: false,
-    duplex: 'auto', speed: 'auto', opDuplex: 'full', opSpeed: gi ? '1000' : '100', mac: '', psec: false, ...partial,
+    duplex: 'auto', speed: 'auto', opDuplex: 'full', opSpeed: gi ? '1000' : '100', mac: '', psec: false,
+    vlan: 1, swmode: 'access', native: 1, allowed: '1-4094', nonegotiate: true, ...partial,
   }
 }
 
 export function initialCli(): CliState {
   const special: Record<string, Partial<Port>> = {
-    'Fa0/1': { desc: 'PC-ANALYST', link: true, mac: '001a.2b3c.4d25' },
-    'Fa0/2': { desc: 'PC-HR-02', link: true, mac: '001a.2b3c.4d31' },
-    'Fa0/3': { desc: 'PRINTER-1', link: true, mac: '0060.5c01.0300' },
-    'Fa0/5': { desc: 'OTAQ-5', link: true, errDisabled: true, psec: true, mac: '00e0.f7a1.33c2' },
-    'Fa0/8': { desc: 'OTAQ-12', link: true, admin: false, mac: '001a.2b3c.4d48' },
-    'Fa0/10': { desc: 'OTAQ-7 PRINTER-PC', link: true, duplex: 'half', speed: '10', opDuplex: 'half', opSpeed: '10', mac: '001a.2b3c.4d40' },
-    'Fa0/22': { desc: 'OTAQ-211', link: true, mac: 'b827.eb12.3456' },
-    'Gi0/1': { desc: 'UPLINK-R1', link: true, mac: '000c.29aa.1001' },
+    'Fa0/1': { desc: 'PC-ANALYST', link: true, mac: '001a.2b3c.4d25', vlan: 10 },
+    'Fa0/2': { desc: 'PC-HR-02', link: true, mac: '001a.2b3c.4d31', vlan: 10 },
+    'Fa0/3': { desc: 'PRINTER-1', link: true, mac: '0060.5c01.0300', vlan: 40 },
+    'Fa0/5': { desc: 'OTAQ-5', link: true, errDisabled: true, psec: true, mac: '00e0.f7a1.33c2', vlan: 10 },
+    'Fa0/7': { vlan: 10 },
+    'Fa0/8': { desc: 'OTAQ-12', link: true, admin: false, mac: '001a.2b3c.4d48', vlan: 10 },
+    'Fa0/10': { desc: 'OTAQ-7 PRINTER-PC', link: true, duplex: 'half', speed: '10', opDuplex: 'half', opSpeed: '10', mac: '001a.2b3c.4d40', vlan: 10 },
+    // module 15: a finance PC left in the guest VLAN after a desk move
+    'Fa0/12': { desc: 'PC-FIN-07', link: true, mac: '001a.2b3c.4d77', vlan: 30 },
+    // module 15 / 19: a conference-room jack left in DTP desirable mode that became a trunk at night
+    'Fa0/17': { desc: 'KONFRANS-OTAQ', link: true, mac: '0242.ac11.0017', swmode: 'desirable', nonegotiate: false },
+    'Fa0/22': { desc: 'OTAQ-211', link: true, mac: 'b827.eb12.3456', vlan: 10 },
+    'Gi0/1': { desc: 'UPLINK-R1', link: true, mac: '000c.29aa.1001', swmode: 'trunk', native: 99, allowed: '10,30,40,99' },
   }
   const names = [...Array.from({ length: 24 }, (_, i) => `Fa0/${i + 1}`), 'Gi0/1', 'Gi0/2']
-  return { mode: 'priv', iface: null, ports: names.map((n) => mk(n, special[n])), macCleared: false }
+  const vlans = { 1: 'default', 10: 'USERS', 30: 'GUEST', 40: 'PRINTERS', 99: 'NATIVE' }
+  return { mode: 'priv', iface: null, ports: names.map((n) => mk(n, special[n])), macCleared: false, vlans, vlanEdit: null }
 }
 
 const up = (p: Port) => p.admin && p.link && !p.errDisabled
+/** a desirable port facing a device that speaks DTP (the conference-room jack) negotiates a trunk */
+const isTrunk = (p: Port) => p.swmode === 'trunk' || (p.swmode === 'desirable' && p.name === 'Fa0/17' && up(p))
+const vlanCol = (p: Port) => (isTrunk(p) ? 'trunk' : String(p.vlan))
 const status = (p: Port) => (p.errDisabled ? 'err-disabled' : !p.admin ? 'disabled' : p.link ? 'connected' : 'notconnect')
 const pad = (s: string, n: number) => (s.length >= n ? s + ' ' : s + ' '.repeat(n - s.length))
 
 export function prompt(s: CliState): string {
-  return s.mode === 'user' ? `${HOST}>` : s.mode === 'priv' ? `${HOST}#` : s.mode === 'config' ? `${HOST}(config)#` : `${HOST}(config-if)#`
+  return s.mode === 'user' ? `${HOST}>` : s.mode === 'priv' ? `${HOST}#` : s.mode === 'config' ? `${HOST}(config)#`
+    : s.mode === 'vlan' ? `${HOST}(config-vlan)#` : `${HOST}(config-if)#`
 }
 
 /** fa0/1, f0/1, fastethernet0/1, "fastethernet 0/1", gi0/1, g0/1 -> Fa0/1 / Gi0/1 */
@@ -76,7 +94,7 @@ function showIntStatus(s: CliState): string[] {
     const dup = p.duplex === 'auto' ? (up(p) ? `a-${p.opDuplex}` : 'auto') : p.duplex
     const spd = p.speed === 'auto' ? (up(p) ? `a-${p.opSpeed}` : 'auto') : p.speed
     const type = p.name.startsWith('Gi') ? '10/100/1000BaseTX' : '10/100BaseTX'
-    out.push(`${pad(p.name, 10)}${pad(p.desc.slice(0, 18), 19)}${pad(status(p), 13)}${pad('1', 11)}${pad(dup, 8)}${pad(spd, 6)}${type}`)
+    out.push(`${pad(p.name, 10)}${pad(p.desc.slice(0, 18), 19)}${pad(status(p), 13)}${pad(vlanCol(p), 11)}${pad(dup, 8)}${pad(spd, 6)}${type}`)
   }
   return out
 }
@@ -87,7 +105,7 @@ function showIpIntBrief(s: CliState): string[] {
     const st = !p.admin ? 'administratively down' : up(p) ? 'up' : 'down'
     out.push(`${pad(p.long, 23)}${pad('unassigned', 16)}YES unset  ${pad(st, 22)}${up(p) ? 'up' : 'down'}`)
   }
-  out.push(`${pad('Vlan1', 23)}${pad('192.168.10.2', 16)}YES NVRAM  ${pad('up', 22)}up`)
+  out.push(`${pad('Vlan10', 23)}${pad('192.168.10.2', 16)}YES NVRAM  ${pad('up', 22)}up`)
   return out
 }
 
@@ -120,17 +138,18 @@ function showInterface(s: CliState, p: Port): string[] {
   ]
 }
 
-interface MacRow { mac: string; port: string; type: 'DYNAMIC' | 'STATIC' }
+interface MacRow { mac: string; port: string; type: 'DYNAMIC' | 'STATIC'; vlan: number }
 
 function macRows(s: CliState): MacRow[] {
   const rows: MacRow[] = []
   for (const p of s.ports) {
     if (!p.mac || !up(p)) continue
-    if (p.psec) rows.push({ mac: p.mac, port: p.name, type: 'STATIC' })
-    else if (!s.macCleared || p.name === 'Gi0/1' || p.name === 'Fa0/1') rows.push({ mac: p.mac, port: p.name, type: 'DYNAMIC' })
+    const vlan = p.name === 'Gi0/1' ? 10 : isTrunk(p) ? p.native : p.vlan
+    if (p.psec) rows.push({ mac: p.mac, port: p.name, type: 'STATIC', vlan })
+    else if (!s.macCleared || p.name === 'Gi0/1' || p.name === 'Fa0/1') rows.push({ mac: p.mac, port: p.name, type: 'DYNAMIC', vlan })
   }
   // a second device behind the uplink (R1 sub-interface) and the HR printer learned through Fa0/3's mini-switch
-  if (!s.macCleared) rows.push({ mac: '00d0.ba00.0b03', port: 'Gi0/1', type: 'DYNAMIC' })
+  if (!s.macCleared) rows.push({ mac: '00d0.ba00.0b03', port: 'Gi0/1', type: 'DYNAMIC', vlan: 30 })
   return rows.sort((a, b) => a.mac.localeCompare(b.mac))
 }
 
@@ -138,7 +157,7 @@ function showMac(rows: MacRow[]): string[] {
   return [
     '          Mac Address Table', '-------------------------------------------', '',
     'Vlan    Mac Address       Type        Ports', '----    -----------       --------    -----',
-    ...rows.map((r) => `   1    ${r.mac}    ${pad(r.type, 12)}${r.port}`),
+    ...rows.map((r) => `${pad(String(r.vlan).padStart(4), 8)}${r.mac}    ${pad(r.type, 12)}${r.port}`),
     `Total Mac Addresses for this criterion: ${rows.length}`,
   ]
 }
@@ -160,22 +179,72 @@ function showPsec(s: CliState, p?: Port): string[] {
     'Violation Mode             : Shutdown', 'Aging Time                 : 0 mins', 'Aging Type                 : Absolute',
     'SecureStatic Address Aging : Disabled', 'Maximum MAC Addresses      : 1', 'Total MAC Addresses        : 1',
     'Configured MAC Addresses   : 0', 'Sticky MAC Addresses       : 1',
-    `Last Source Address:Vlan   : ${p.errDisabled ? '00e0.f7a1.33c2' : '001a.2b3c.4d50'}:1`,
+    `Last Source Address:Vlan   : ${p.errDisabled ? '00e0.f7a1.33c2' : '001a.2b3c.4d50'}:${p.vlan}`,
     `Security Violation Count   : ${p.errDisabled ? 1 : 0}`,
   ]
 }
 
 function showVlan(s: CliState): string[] {
-  const names = s.ports.map((p) => p.name)
   const lines = ['', 'VLAN Name                             Status    Ports', '---- -------------------------------- --------- -------------------------------']
-  for (let i = 0; i < names.length; i += 4) {
-    const chunk = names.slice(i, i + 4).join(', ')
-    lines.push(i === 0 ? `1    default                          active    ${chunk}` : `${' '.repeat(48)}${chunk}`)
+  for (const id of Object.keys(s.vlans).map(Number).sort((a, b) => a - b)) {
+    // trunk ports are not listed under any VLAN, like on IOS
+    const ports = s.ports.filter((p) => p.vlan === id && !isTrunk(p)).map((p) => p.name)
+    const chunks = ports.length ? Array.from({ length: Math.ceil(ports.length / 4) }, (_, i) => ports.slice(i * 4, i * 4 + 4).join(', ')) : ['']
+    chunks.forEach((c, i) => lines.push(i === 0 ? `${pad(String(id), 5)}${pad(s.vlans[id]!, 33)}${pad('active', 10)}${c}`.trimEnd() : `${' '.repeat(48)}${c}`))
   }
   lines.push('1002 fddi-default                     act/unsup', '1003 token-ring-default               act/unsup',
     '1004 fddinet-default                  act/unsup', '1005 trnet-default                    act/unsup')
   return lines
 }
+
+function showTrunk(s: CliState): string[] {
+  const tr = s.ports.filter(isTrunk)
+  if (!tr.length) return []
+  const mode = (p: Port) => (p.swmode === 'trunk' ? 'on' : 'desirable')
+  const active = (p: Port) => (p.allowed === '1-4094' ? Object.keys(s.vlans).join(',') : p.allowed)
+  return ['', 'Port        Mode             Encapsulation  Status        Native vlan',
+    ...tr.map((p) => `${pad(p.name, 12)}${pad(mode(p), 17)}${pad('802.1q', 15)}${pad('trunking', 14)}${p.native}`), '',
+    'Port        Vlans allowed on trunk', ...tr.map((p) => `${pad(p.name, 12)}${p.allowed}`), '',
+    'Port        Vlans allowed and active in management domain', ...tr.map((p) => `${pad(p.name, 12)}${active(p)}`), '',
+    'Port        Vlans in spanning tree forwarding state and not pruned', ...tr.map((p) => `${pad(p.name, 12)}${active(p)}`)]
+}
+
+function showSwitchport(s: CliState, p: Port): string[] {
+  const admin = p.swmode === 'trunk' ? 'trunk' : p.swmode === 'desirable' ? 'dynamic desirable' : 'static access'
+  const oper = isTrunk(p) ? 'trunk' : up(p) ? 'static access' : 'down'
+  return [`Name: ${p.name}`, 'Switchport: Enabled', `Administrative Mode: ${admin}`, `Operational Mode: ${oper}`,
+    'Administrative Trunking Encapsulation: dot1q', ...(isTrunk(p) ? ['Operational Trunking Encapsulation: dot1q'] : []),
+    `Negotiation of Trunking: ${p.nonegotiate ? 'Off' : 'On'}`,
+    `Access Mode VLAN: ${p.vlan} (${p.vlan === 1 ? 'default' : (s.vlans[p.vlan] ?? `VLAN${String(p.vlan).padStart(4, '0')}`)})`,
+    `Trunking Native Mode VLAN: ${p.native} (${p.native === 1 ? 'default' : p.native === 99 ? 'NATIVE' : `VLAN${String(p.native).padStart(4, '0')}`})`,
+    `Trunking VLANs Enabled: ${p.allowed === '1-4094' ? 'ALL' : p.allowed}`, 'Protected: false', 'Voice VLAN: none']
+}
+
+function showSnooping(): string[] {
+  return ['Switch DHCP snooping is enabled', 'DHCP snooping is configured on following VLANs:', '10,30,40',
+    'DHCP snooping is operational on following VLANs:', '10,30,40', 'Insertion of option 82 is enabled',
+    'Verification of hwaddr field is enabled', '',
+    'Interface                  Trusted    Allow option    Rate limit (pps)', '-----------------------    -------    ------------    ----------------',
+    'GigabitEthernet0/1         yes        yes             unlimited', 'FastEthernet0/1            no         no              15',
+    'FastEthernet0/2            no         no              15', 'FastEthernet0/12           no         no              15',
+    'FastEthernet0/22           no         no              15']
+}
+
+const LOG = [
+  'Syslog logging: enabled (0 messages dropped, 0 flushes, 0 overruns)', '    Console logging: level debugging', '    Buffer logging:  level informational',
+  '    Trap logging: level informational, 41 message lines logged', '        Logging to 10.99.0.50  (udp port 514, audit disabled, link up)', '',
+  'Log Buffer (8192 bytes):',
+  '*Dec 14 08:58:12.301: %SYS-5-CONFIG_I: Configured from console by netadmin on vty0 (10.99.0.21)',
+  '*Dec 14 09:02:41.117: %PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address 00e0.f7a1.33c2 on port FastEthernet0/5.',
+  '*Dec 14 09:02:41.120: %PM-4-ERR_DISABLE: psecure-violation error detected on Fa0/5, putting Fa0/5 in err-disable state',
+  '*Dec 14 11:20:05.442: %SW_DHCP_SNOOPING-5-DHCP_SNOOPING_UNTRUSTED_PORT: DHCP_SNOOPING drop message on untrusted port, message type: DHCPOFFER, MAC sa: b827.eb12.3456, Fa0/22',
+  '*Dec 14 14:02:10.020: %SYS-5-CONFIG_I: Configured from console by tech1 on vty0 (10.99.0.30)',
+  '*Dec 14 23:10:58.901: %LINK-3-UPDOWN: Interface FastEthernet0/17, changed state to up',
+  '*Dec 14 23:11:04.330: %DTP-5-TRUNKPORTON: Port Fa0/17 has become dot1q trunk',
+  '*Dec 14 23:11:06.512: %CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on FastEthernet0/17 (1), with UNKNOWN FastEthernet0 (99).',
+  '*Dec 14 23:14:40.008: %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: admin] [Source: 192.168.10.77] [localport: 22] [Reason: Login Authentication Failed] at 23:14:40 UTC Mon Dec 14 2026',
+  '*Dec 14 23:14:52.913: %SEC_LOGIN-4-LOGIN_FAILED: Login failed [user: cisco] [Source: 192.168.10.77] [localport: 22] [Reason: Login Authentication Failed] at 23:14:52 UTC Mon Dec 14 2026',
+]
 
 function showStp(s: CliState): string[] {
   const out = ['VLAN0001', '  Spanning tree enabled protocol ieee',
@@ -196,7 +265,10 @@ function runningInterface(p: Port): string[] {
   return [
     'Building configuration...', '', `Current configuration : 160 bytes`, '!', `interface ${p.long}`,
     ...(p.desc ? [` description ${p.desc}`] : []),
-    ' switchport mode access',
+    ...(p.swmode === 'trunk' ? [` switchport trunk native vlan ${p.native}`, ...(p.allowed !== '1-4094' ? [` switchport trunk allowed vlan ${p.allowed}`] : []), ' switchport mode trunk']
+      : p.swmode === 'desirable' ? [...(p.vlan !== 1 ? [` switchport access vlan ${p.vlan}`] : []), ' switchport mode dynamic desirable']
+        : [...(p.vlan !== 1 ? [` switchport access vlan ${p.vlan}`] : []), ' switchport mode access']),
+    ...(p.nonegotiate && p.swmode !== 'desirable' ? [' switchport nonegotiate'] : []),
     ...(p.psec ? [' switchport port-security', ' switchport port-security maximum 1', ' switchport port-security violation shutdown',
       ' switchport port-security mac-address sticky', ` switchport port-security mac-address sticky 001a.2b3c.4d50`] : []),
     ...(p.duplex !== 'auto' ? [` duplex ${p.duplex}`] : []),
@@ -236,11 +308,76 @@ const CMDS: Cmd[] = [
   { modes: ['priv'], words: ['disable'], help: 'disable', run: (s) => [[], { ...s, mode: 'user' }] },
   { modes: ['priv'], words: ['configure', 'terminal'], help: 'configure terminal',
     run: (s) => [['Enter configuration commands, one per line.  End with CNTL/Z.'], { ...s, mode: 'config' }] },
-  { modes: ['config', 'if'], words: ['interface', '<if>'], help: 'interface fa0/8',
-    run: (s, [a]) => withPort(a!, s, (p) => [[], { ...s, mode: 'if', iface: p.name }]) },
-  { modes: ['config', 'if'], words: ['end'], help: 'end', run: (s) => [[`%SYS-5-CONFIG_I: Configured from console by console`], { ...s, mode: 'priv', iface: null }] },
-  { modes: ['config', 'if'], words: ['exit'], help: 'exit',
-    run: (s) => [[], s.mode === 'if' ? { ...s, mode: 'config', iface: null } : { ...s, mode: 'priv' }] },
+  { modes: ['config', 'if', 'vlan'], words: ['interface', '<if>'], help: 'interface fa0/8',
+    run: (s, [a]) => withPort(a!, s, (p) => [[], { ...s, mode: 'if', iface: p.name, vlanEdit: null }]) },
+  { modes: ['config', 'if', 'vlan'], words: ['end'], help: 'end',
+    run: (s) => [[`%SYS-5-CONFIG_I: Configured from console by console`], { ...s, mode: 'priv', iface: null, vlanEdit: null }] },
+  { modes: ['config', 'if', 'vlan'], words: ['exit'], help: 'exit',
+    run: (s) => [[], s.mode === 'config' ? { ...s, mode: 'priv' } : { ...s, mode: 'config', iface: null, vlanEdit: null }] },
+  { modes: ['config', 'if', 'vlan'], words: ['vlan', '<word>'], help: 'vlan 20', run: (s, [a]) => {
+    const id = vlanId(a)
+    if (id === null) return [INVALID, s]
+    if (id >= 1002 && id <= 1005) return [['% Default VLAN 1002-1005 may not be modified.'], s]
+    return [[], { ...s, mode: 'vlan', iface: null, vlanEdit: id, vlans: { ...s.vlans, [id]: s.vlans[id] ?? `VLAN${String(id).padStart(4, '0')}` } }]
+  } },
+  { modes: ['vlan'], words: ['name', '<rest>'], help: 'name SALES', run: (s, [a]) => {
+    if (s.vlanEdit === 1) return [['% Default VLAN 1 may not have its name changed.'], s]
+    return [[], { ...s, vlans: { ...s.vlans, [s.vlanEdit!]: (a ?? '').split(' ')[0]!.slice(0, 32) } }]
+  } },
+  { modes: ['config'], words: ['no', 'vlan', '<word>'], help: 'no vlan 30', run: (s, [a]) => {
+    const id = vlanId(a)
+    if (id === null || id === 1) return [['% Default VLAN 1 may not be deleted.'], s]
+    const vlans = { ...s.vlans }
+    delete vlans[id]
+    return [[], { ...s, vlans }]
+  } },
+  { modes: ['if'], words: ['switchport', 'mode', '<word>'], help: 'switchport mode access|trunk', run: (s, [a]) => {
+    const v = (a ?? '').toLowerCase()
+    const m = 'access'.startsWith(v) ? 'access' : 'trunk'.startsWith(v) ? 'trunk' : null
+    if (!v || !m) return [INVALID, s]
+    const p = s.ports.find((x) => x.name === s.iface)!
+    const out = m === 'trunk' && !isTrunk(p) && up(p) ? [`%LINEPROTO-5-UPDOWN: Line protocol on Interface ${p.long}, changed state to down`,
+      `%LINEPROTO-5-UPDOWN: Line protocol on Interface ${p.long}, changed state to up`] : []
+    return [out, setPort(s, p.name, { swmode: m, nonegotiate: m === 'access' ? true : p.nonegotiate })]
+  } },
+  { modes: ['if'], words: ['switchport', 'mode', 'dynamic', '<word>'], help: 'switchport mode dynamic desirable', run: (s, [a]) => {
+    const v = (a ?? '').toLowerCase()
+    if (!'desirable'.startsWith(v) && !'auto'.startsWith(v)) return [INVALID, s]
+    return [[], setPort(s, s.iface!, { swmode: 'desirable', nonegotiate: false })]
+  } },
+  { modes: ['if'], words: ['switchport', 'access', 'vlan', '<word>'], help: 'switchport access vlan 10', run: (s, [a]) => {
+    const id = vlanId(a)
+    if (id === null) return [INVALID, s]
+    const out = s.vlans[id] ? [] : [`% Access VLAN does not exist. Creating vlan ${id}`]
+    const vlans = s.vlans[id] ? s.vlans : { ...s.vlans, [id]: `VLAN${String(id).padStart(4, '0')}` }
+    return [out, { ...setPort(s, s.iface!, { vlan: id }), vlans }]
+  } },
+  { modes: ['if'], words: ['switchport', 'trunk', 'native', 'vlan', '<word>'], help: 'switchport trunk native vlan 99', run: (s, [a]) => {
+    const id = vlanId(a)
+    return id === null ? [INVALID, s] : [[], setPort(s, s.iface!, { native: id })]
+  } },
+  { modes: ['if'], words: ['switchport', 'trunk', 'allowed', 'vlan', '<rest>'], help: 'switchport trunk allowed vlan 10,20,99', run: (s, [a]) => {
+    const raw = (a ?? '').replace(/\s+/g, '')
+    const p = s.ports.find((x) => x.name === s.iface)!
+    const list = (t: string) => t.split(',').filter(Boolean)
+    if (/^all$/i.test(raw)) return [[], setPort(s, p.name, { allowed: '1-4094' })]
+    const add = /^add(.+)$/i.exec(raw), rem = /^remove(.+)$/i.exec(raw)
+    const valid = (t: string) => /^\d{1,4}(-\d{1,4})?(,\d{1,4}(-\d{1,4})?)*$/.test(t)
+    if (add && valid(add[1]!)) {
+      const cur = p.allowed === '1-4094' ? [] : list(p.allowed)
+      return [[], setPort(s, p.name, { allowed: [...new Set([...cur, ...list(add[1]!)])].sort((x, y) => parseInt(x) - parseInt(y)).join(',') })]
+    }
+    if (rem && valid(rem[1]!) && p.allowed !== '1-4094') {
+      const drop = new Set(list(rem[1]!))
+      return [[], setPort(s, p.name, { allowed: list(p.allowed).filter((x) => !drop.has(x)).join(',') || 'none' })]
+    }
+    return valid(raw) ? [[], setPort(s, p.name, { allowed: raw })] : [INVALID, s]
+  } },
+  { modes: ['if'], words: ['switchport', 'nonegotiate'], help: 'switchport nonegotiate', run: (s) => {
+    const p = s.ports.find((x) => x.name === s.iface)!
+    if (p.swmode === 'desirable') return [['Command rejected: Conflict between \'nonegotiate\' and \'dynamic\' status.'], s]
+    return [[], setPort(s, p.name, { nonegotiate: true })]
+  } },
   { modes: ['user', 'priv'], words: ['exit'], help: 'exit', run: (s) => [['(Lab sessiyası açıq qalır.)'], s] },
   { modes: ['if'], words: ['shutdown'], help: 'shutdown', run: (s) => {
     const p = s.ports.find((x) => x.name === s.iface)!
@@ -291,6 +428,11 @@ const CMDS: Cmd[] = [
     run: (s, [a]) => withPort(a!, s, (p) => [showPsec(s, p), s]) },
   { modes: ['user', 'priv'], words: ['show', 'port-security'], help: 'show port-security', run: (s) => [showPsec(s), s] },
   { modes: ['user', 'priv'], words: ['show', 'vlan', 'brief'], help: 'show vlan brief', run: (s) => [showVlan(s), s] },
+  { modes: ['user', 'priv'], words: ['show', 'interfaces', 'trunk'], help: 'show interfaces trunk', run: (s) => [showTrunk(s), s] },
+  { modes: ['user', 'priv'], words: ['show', 'interfaces', '<if>', 'switchport'], help: 'show interfaces fa0/12 switchport',
+    run: (s, [a]) => withPort(a!, s, (p) => [showSwitchport(s, p), s]) },
+  { modes: ['user', 'priv'], words: ['show', 'ip', 'dhcp', 'snooping'], help: 'show ip dhcp snooping', run: (s) => [showSnooping(), s] },
+  { modes: ['priv'], words: ['show', 'logging'], help: 'show logging', run: (s) => [LOG, s] },
   { modes: ['user', 'priv'], words: ['show', 'spanning-tree'], help: 'show spanning-tree', run: (s) => [showStp(s), s] },
   { modes: ['priv'], words: ['show', 'running-config', 'interface', '<if>'], help: 'show running-config interface fa0/5',
     run: (s, [a]) => withPort(a!, s, (p) => [runningInterface(p), s]) },
@@ -307,6 +449,11 @@ const CMDS: Cmd[] = [
       'SW1 uptime is 41 days, 3 hours, 12 minutes', 'cisco WS-C2960-24TT-L (PowerPC405) processor with 65536K bytes of memory.',
       '24 FastEthernet interfaces', '2 Gigabit Ethernet interfaces'], s] },
 ]
+
+function vlanId(raw: string | undefined): number | null {
+  const n = Number(raw)
+  return /^\d{1,4}$/.test(raw ?? '') && n >= 1 && n <= 4094 ? n : null
+}
 
 function normMac(raw: string): string {
   const hex = raw.toLowerCase().replace(/[^0-9a-f]/g, '')
@@ -344,7 +491,7 @@ export function runCli(line: string, s: CliState): [string[], CliState] {
   if (!tokens.length) return [[], s]
   if (tokens[tokens.length - 1] === '?' || tokens[0] === 'help') return [help(s), s]
   // "do show ..." from configuration modes
-  if ((s.mode === 'config' || s.mode === 'if') && tokens[0]!.toLowerCase() === 'do' && tokens.length > 1) {
+  if ((s.mode === 'config' || s.mode === 'if' || s.mode === 'vlan') && tokens[0]!.toLowerCase() === 'do' && tokens.length > 1) {
     const [out] = runCli(tokens.slice(1).join(' '), { ...s, mode: 'priv' })
     return [out, s]
   }
@@ -357,7 +504,8 @@ export function runCli(line: string, s: CliState): [string[], CliState] {
     return [other ? [...INVALID, `(Bu əmr bu rejimdə işləmir. Hazırkı rejim: ${prompt(s)})`] : INVALID, s]
   }
   // more specific (longer) patterns first; an abbreviation that fits two different first words is ambiguous
-  hits.sort((a, b) => b[0].words.length - a[0].words.length)
+  const holes = (c: Cmd) => c.words.filter((w) => w.startsWith('<')).length
+  hits.sort((a, b) => b[0].words.length - a[0].words.length || holes(a[0]) - holes(b[0]))
   const firsts = new Set(hits.map(([c]) => c.words[0]))
   if (firsts.size > 1 && tokens.length === 1) return [AMBIG(tokens[0]!), s]
   const [cmd, args] = hits[0]!

@@ -100,16 +100,39 @@ describe('lab simulators answer every lab task (answer key mirrors the backend)'
     expect(cli(['show interfaces fa0/10']).text).toMatch(/Half-duplex, 10Mb\/s[\s\S]*37 late collision/)
     expect(cli(['show interfaces fa0/10']).text).toMatch(/112 CRC/)
     const st = cli(['show interfaces status']).text
-    expect(st).toMatch(/^Gi0\/1 .*connected\s+1\s+a-full\s+a-1000/m)
+    expect(st).toMatch(/^Gi0\/1 .*connected\s+trunk\s+a-full\s+a-1000/m)
     expect(st).toMatch(/^Fa0\/7 .*notconnect/m)
     expect(st).toMatch(/^Fa0\/5 .*err-disabled/m)
     const mac = cli(['sh mac address-table']).text
     expect(mac).toMatch(/001a\.2b3c\.4d25\s+DYNAMIC\s+Fa0\/1$/m)
     expect(mac).toMatch(/b827\.eb12\.3456\s+DYNAMIC\s+Fa0\/22$/m)
     expect(cli(['show mac address-table address 000c.29aa.1001']).text).toMatch(/Gi0\/1/)
-    expect(cli(['show port-security interface fa0/5']).text).toMatch(/Last Source Address:Vlan\s+: 00e0\.f7a1\.33c2:1/)
+    expect(cli(['show port-security interface fa0/5']).text).toMatch(/Last Source Address:Vlan\s+: 00e0\.f7a1\.33c2:10/)
     expect(cli(['show ip interface brief']).text).toMatch(/FastEthernet0\/8\s+unassigned\s+YES unset\s+administratively down/)
     expect(cli(['conf t', 'int fa0/8', 'no shut', 'end', 'sh ip int br']).last).toMatch(/FastEthernet0\/8\s+unassigned\s+YES unset\s+up\s+up/)
+  })
+
+  it('SW1 CLI shows VLANs, trunks, snooping and the log the module 9, 15, 18 and 19 tasks ask for', () => {
+    const vb = cli(['show vlan brief']).text
+    expect(vb).toMatch(/^30\s+GUEST\s+active\s+Fa0\/12$/m)
+    expect(vb).toMatch(/^40\s+PRINTERS\s+active\s+Fa0\/3$/m)
+    expect(vb).not.toMatch(/Gi0\/1|Fa0\/17/)
+    const tr = cli(['show interfaces trunk']).text
+    expect(tr).toMatch(/^Gi0\/1\s+on\s+802\.1q\s+trunking\s+99$/m)
+    expect(tr).toMatch(/^Fa0\/17\s+desirable\s+802\.1q\s+trunking\s+1$/m)
+    expect(tr).toMatch(/^Gi0\/1\s+10,30,40,99$/m)
+    expect(cli(['show interfaces status']).text).toMatch(/^Fa0\/12\s+PC-FIN-07\s+connected\s+30\s/m)
+    expect(cli(['show interfaces fa0/17 switchport']).text).toMatch(/Administrative Mode: dynamic desirable[\s\S]*Negotiation of Trunking: On/)
+    expect(cli(['show ip dhcp snooping']).text).toMatch(/^GigabitEthernet0\/1\s+yes/m)
+    expect(cli(['show logging']).text).toMatch(/%DTP-5-TRUNKPORTON: Port Fa0\/17 has become dot1q trunk/)
+    expect(cli(['show logging']).text).toMatch(/Login failed \[user: admin\] \[Source: 192\.168\.10\.77\]/)
+    // fixes: the finance PC back to USERS, the conference jack locked down
+    expect(cli(['conf t', 'int fa0/12', 'switchport access vlan 10', 'end', 'show vlan brief']).last).toMatch(/^30\s+GUEST\s+active$/m)
+    const fixed = cli(['conf t', 'int fa0/17', 'switchport mode access', 'switchport nonegotiate', 'end', 'show interfaces trunk']).last
+    expect(fixed).not.toMatch(/Fa0\/17/)
+    expect(cli(['conf t', 'vlan 50', 'name LAB', 'exit', 'int g0/1', 'switchport trunk allowed vlan add 50', 'end', 'show interfaces trunk']).last).toMatch(/^Gi0\/1\s+10,30,40,50,99$/m)
+    expect(cli(['conf t', 'vlan 50', 'name LAB', 'end', 'show vlan brief']).last).toMatch(/^50\s+LAB\s+active$/m)
+    expect(cli(['conf t', 'int fa0/17', 'switchport nonegotiate']).text).toMatch(/Conflict/)
   })
 
   it('SW1 CLI follows IOS modes, abbreviations and the err-disabled recovery', () => {
