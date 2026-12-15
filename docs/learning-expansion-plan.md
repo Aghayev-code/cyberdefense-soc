@@ -307,12 +307,12 @@ Each item maps to a test or a demo:
 
 ---
 
-## Part G. Decisions needed from you
+## Part G. Decisions (answered)
 
-1. **Joint Investigations:** add them as a separate section with 3 cases, in addition to the 43 modules (recommended).
-2. **Capstone XP:** 80 XP for a passed capstone report (recommended), or no extra XP.
-3. **Networking certificate:** keep its current rule (recommended). The alternative is to add a Networking capstone report later as a separate task.
-4. **Pilot:** show module W1 complete before writing W2–W10 (recommended).
+1. **Joint Investigations:** a separate section with 3 cases, in addition to the 43 modules.
+2. **Capstone XP:** 80 XP, once, for a capstone report that passes (score of at least 70 %).
+3. **Networking certificate:** the current rule stays. The certificate becomes stored and verifiable, and its ID does not change.
+4. **Pilot:** module W1 is shown complete before W2–W10 are written.
 
 ## Part H. Volume and pace (honest estimate)
 
