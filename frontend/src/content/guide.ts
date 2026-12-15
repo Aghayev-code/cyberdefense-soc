@@ -279,7 +279,7 @@ const ENTRIES: Entry[] = [
   {
     match: starts('/learning/networking'),
     title: 'Networking',
-    what: 'Şəbəkə yol xəritəsi: 5 bölmədə 23 modul — əsaslar, IP və routing, şəbəkə xidmətləri, şirkət şəbəkəsi, təhlükəsizlik və SOC. "Short version" nişanlı modullar qısa versiyadır, "Hazırlanır" nişanlılar hələ açılmayıb.',
+    what: 'Şəbəkə yol xəritəsi: 5 bölmədə 23 modul — əsaslar, IP və routing, şəbəkə xidmətləri, şirkət şəbəkəsi, təhlükəsizlik və SOC. Bütün 23 modul tam versiyadadır: hər modulda çoxlu alt başlıq, hər dərsdən sonra suallar, Packet Tracer tapşırıqları, laboratoriya (terminal, Wireshark capture, Cisco CLI, subnet kalkulyatoru, sübut analizi), SOC ssenarisi və FAQ var.',
     steps: ['1-ci moduldan başlayın.', 'Hər modulda: nəzəriyyə → bilik yoxlaması → lab → SOC ssenarisi → tamamlanma.', '"Network lab tools" düyməsi ilə alətləri ayrıca açın.'],
     terms: [T.ip],
   },
