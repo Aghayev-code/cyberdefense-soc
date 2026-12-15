@@ -86,7 +86,7 @@ export function CiscoCli({ className }: { className?: string }) {
 
 const PROTO_TONE: Record<string, string> = {
   ARP: 'text-amber-200', ICMP: 'text-pink-200', DNS: 'text-sky-200', DHCP: 'text-violet-200', HTTP: 'text-emerald-200',
-  TCP: 'text-fg-muted', SMTP: 'text-orange-200', FTP: 'text-rose-200',
+  TCP: 'text-fg-muted', SMTP: 'text-orange-200', FTP: 'text-rose-200', EAPOL: 'text-lime-200', '802.11': 'text-cyan-200',
 }
 
 /** Wireshark-style viewer for a synthetic capture: packet list, display filter and packet details. */

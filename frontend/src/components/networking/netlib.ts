@@ -3,7 +3,7 @@ import type { NetPacket } from '../../lib/types'
 // ---------------------------------------------------------------- display filter (a small Wireshark-like subset)
 
 const PROTO_ALIASES: Record<string, string[]> = {
-  vlan: ['802.1q'], eth: ['ethernet'], ip: ['ipv4'], dhcp: ['dhcp', 'bootp'], pop: ['pop'], imap: ['imap'],
+  vlan: ['802.1q'], wlan: ['802.11'], eth: ['ethernet'], ip: ['ipv4'], dhcp: ['dhcp', 'bootp'], pop: ['pop'], imap: ['imap'],
 }
 
 function haystack(p: NetPacket): string[] {
