@@ -138,11 +138,12 @@ export function UsersPage() {
                     <td className="px-4 py-3">
                       <div className="font-medium">
                         {u.full_name} {u.is_you && <Badge tone="accent" className="ml-1">You</Badge>}
+                        {u.is_owner && <Badge tone="warning" className="ml-1">Owner</Badge>}
                       </div>
                       <div className="font-mono text-xs text-fg-muted">{u.username} · {u.email}</div>
                     </td>
                     <td className="px-4 py-3">
-                      {u.is_you ? (
+                      {u.is_you || u.is_owner ? (
                         <div>{u.role_label}</div>
                       ) : (
                         <Select aria-label={`Role of ${u.username}`} className="h-8 min-w-44 text-xs" value={u.role}
@@ -181,7 +182,10 @@ export function UsersPage() {
                             <LockOpen className="size-3.5" aria-hidden /> Unlock
                           </Button>
                         )}
-                        {!u.is_you && (
+                        {u.is_owner && !u.is_you && (
+                          <span className="text-xs text-fg-subtle">Protected account</span>
+                        )}
+                        {!u.is_you && !u.is_owner && (
                           <>
                             <Button size="sm" variant="secondary" disabled={!!busy || !u.is_active}
                               onClick={() => setConfirm({ user: u, action: 'reset' })}>

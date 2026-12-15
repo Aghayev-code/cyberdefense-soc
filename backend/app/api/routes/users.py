@@ -19,7 +19,7 @@ from app.schemas.users import AdminUser, RoleChange, TemporaryPasswordResponse, 
 from app.services import audit
 from app.services.audit import AuditAction
 from app.services.auth import revoke_other_sessions
-from app.services.accounts import check_new_account, mentor_for_juniors
+from app.services.accounts import check_new_account, is_owner, mentor_for_juniors
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -71,6 +71,7 @@ def _payload(user: User, me: User, sessions: int) -> AdminUser:
         created_at=user.created_at,
         active_sessions=sessions,
         is_you=user.id == me.id,
+        is_owner=is_owner(user),
     )
 
 
@@ -88,6 +89,8 @@ def _target(db: Session, public_id: str) -> User:
 def _not_self(target: User, me: User, what: str) -> None:
     if target.id == me.id:
         raise api_error(409, "own_account", f"You cannot {what} your own account here. Use your profile instead.")
+    if is_owner(target):
+        raise api_error(403, "owner_protected", "The platform owner account cannot be changed by other administrators.")
 
 
 @router.get("", response_model=list[AdminUser])

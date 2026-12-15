@@ -40,6 +40,7 @@ class AdminUser(BaseModel):
     created_at: datetime
     active_sessions: int
     is_you: bool
+    is_owner: bool
 
 
 class TemporaryPasswordResponse(BaseModel):

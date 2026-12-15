@@ -13,7 +13,7 @@ function row(over: Partial<AdminUser> = {}): AdminUser {
     job_title: 'Platform Administrator', role: 'admin', role_label: 'Platform Administrator', is_active: true,
     must_change_password: false, onboarding_completed: true, locked: false, locked_until: null, failed_login_attempts: 0,
     last_login_at: '2026-12-15T09:00:00Z', password_changed_at: null, created_at: '2026-12-01T09:00:00Z',
-    active_sessions: 1, is_you: true, ...over,
+    active_sessions: 1, is_you: true, is_owner: false, ...over,
   }
 }
 
@@ -100,5 +100,24 @@ describe('Users administration page', () => {
     await u.click(within(confirm).getByRole('button', { name: 'Reset password' }))
     const done = await screen.findByRole('dialog', { name: 'Password reset' })
     expect(within(done).getByTestId('temp-password')).toHaveTextContent('Tmp-zzzzzzzzzzzz-9a')
+  })
+})
+
+describe('owner protection', () => {
+  it('shows the owner badge and no actions for the owner account', async () => {
+    mockFetch((url) => {
+      if (url.endsWith('/auth/me')) return { status: 200, body: ADMIN }
+      if (url.endsWith('/organization')) return { status: 200, body: ORG }
+      if (url.endsWith('/api/users'))
+        return { status: 200, body: [row({ username: 'second.admin', email: 's@lab.test', full_name: 'Second Admin' }),
+          row({ public_id: 'USR-OWN', username: 'admin', email: 'admin@cyberdefense.lab', full_name: 'Owner Person', is_you: false, is_owner: true })] }
+      return { status: 404, body: {} }
+    })
+    renderApp('/admin/users')
+    expect(await screen.findByText('Owner')).toBeInTheDocument()
+    expect(screen.getByText('Protected account')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Role of admin')).toBeNull()
+    expect(screen.queryByRole('button', { name: /reset password/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /deactivate/i })).toBeNull()
   })
 })

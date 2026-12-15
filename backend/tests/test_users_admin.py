@@ -118,3 +118,27 @@ def test_bootstrap_creates_first_admin_only_from_secret(db, settings, monkeypatc
     admin = db.query(User).filter_by(username="admin").one()
     assert admin.role == "admin" and admin.must_change_password and admin.mentor_id is None
     assert not any("Root-Console" in n for n in notes)
+
+
+def test_owner_account_is_protected_from_other_admins(admin_client, db):
+    owner = make_user(db, username="admin", password=NEW_PASSWORD, must_change=False,
+                      onboarding_completed_at=utcnow(), role="admin")
+    row = next(u for u in admin_client.get("/api/users").json() if u["username"] == "admin")
+    assert row["is_owner"] and not row["is_you"]
+    for action, body in (("reset-password", None), ("deactivate", None), ("role", {"role": "junior_analyst"})):
+        r = admin_client.post(f"/api/users/{owner.public_id}/{action}", json=body)
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "owner_protected", action
+    db.refresh(owner)
+    assert owner.role == "admin" and owner.is_active
+    # The owner can still manage other admins.
+    with TestClient(app, headers=CLIENT_HEADERS) as c:
+        assert login(c, username="admin", password=NEW_PASSWORD).status_code == 200
+        other = db.query(User).filter_by(username="root.admin").one()
+        r = c.post(f"/api/users/{other.public_id}/role", json={"role": "senior_analyst"})
+        assert r.status_code == 200 and r.json()["role"] == "senior_analyst"
+
+
+def test_reserved_usernames_cannot_be_registered(admin_client):
+    for name in ("admin", "analyst", "lead", "m.carter"):
+        r = admin_client.post("/api/users", json={"username": name, "email": f"{name}@x.test", "full_name": "Someone"})
+        assert r.status_code == 409, name

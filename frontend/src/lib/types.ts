@@ -1305,6 +1305,7 @@ export interface AdminUser {
   created_at: string
   active_sessions: number
   is_you: boolean
+  is_owner: boolean
 }
 
 export interface NewUserInput {
