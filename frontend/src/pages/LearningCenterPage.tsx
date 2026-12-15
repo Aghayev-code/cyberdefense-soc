@@ -63,10 +63,12 @@ export function LearningCenterPage() {
             <nav aria-label="Learning tracks" className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">Tracks</span>
               {tracks.map((t) => (
-                <Link key={t.key} to={`/learning/${t.key}`} className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:border-accent">
-                  <Network className="size-4 text-accent" aria-hidden />
+                <Link key={t.key} to={t.path ?? `/learning/${t.key}`} className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:border-accent">
+                  {t.icon ? <span aria-hidden>{t.icon}</span> : <Network className="size-4 text-accent" aria-hidden />}
                   <span className="font-medium">{t.title}</span>
-                  <span className="text-xs tabular-nums text-fg-subtle">{t.completed}/{t.available} modules</span>
+                  <span className="text-xs tabular-nums text-fg-subtle">
+                    {t.available > 0 ? `${t.completed}/${t.available} modules` : <span lang="az">{t.modules} modul · hazırlanır</span>}
+                  </span>
                 </Link>
               ))}
             </nav>

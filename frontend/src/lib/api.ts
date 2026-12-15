@@ -65,6 +65,9 @@ import type {
   Performance,
   Leaderboard,
   TrackCertificate,
+  TrackDetail,
+  CertificateCheck,
+  ReportResult,
   ScenarioDetail,
   ScenarioRunOut,
   ScenarioSummary,
@@ -73,7 +76,6 @@ import type {
   WrittenReveal,
   GlossaryEntry,
   TrackSummary,
-  NetModuleSummary,
   NetModuleDetail,
   NetLessonResult,
   NetSocResult,
@@ -334,17 +336,26 @@ export const api = {
     request<{ covered: number[] }>(`/learning/topics/${encodeURIComponent(key)}/written/${encodeURIComponent(id)}/covered`, { method: 'PUT', body: { covered } }),
   glossary: () => request<{ items: GlossaryEntry[] }>('/learning/glossary'),
   tracks: () => request<{ items: TrackSummary[] }>('/learning/tracks'),
-  networking: () => request<{ key: string; title: string; categories: { key: string; title: string }[]; modules: NetModuleSummary[] }>('/learning/tracks/networking'),
+  track: (track: string) => request<TrackDetail>(`/learning/tracks/${encodeURIComponent(track)}`),
+  networking: () => request<TrackDetail>('/learning/tracks/networking'),
   networkingCertificate: () => request<TrackCertificate>('/learning/tracks/networking/certificate'),
-  netModule: (key: string) => request<NetModuleDetail>(`/learning/tracks/networking/${encodeURIComponent(key)}`),
-  netLessonCheck: (key: string, lesson: string, answers: Record<string, number>) =>
-    request<NetLessonResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/lessons/${encodeURIComponent(lesson)}/check`, { method: 'POST', body: { answers } }),
-  netLab: (key: string, answers: Record<string, string | number>) =>
-    request<NetTaskResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/lab`, { method: 'POST', body: { answers } }),
-  netSoc: (key: string, answers: Record<string, string | number>, conclusion: string) =>
-    request<NetSocResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/soc`, { method: 'POST', body: { answers, conclusion } }),
-  netPt: (key: string, id: string, done: boolean) =>
-    request<{ id: string; done: boolean }>(`/learning/tracks/networking/${encodeURIComponent(key)}/pt/${encodeURIComponent(id)}`, { method: 'PUT', body: { done } }),
+  trackCertificate: (track: string) => request<TrackCertificate>(`/learning/tracks/${encodeURIComponent(track)}/certificate`),
+  verifyCertificate: (id: string) => request<CertificateCheck>(`/certificates/${encodeURIComponent(id)}`),
+  netModule: (key: string, track = 'networking') => request<NetModuleDetail>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}`),
+  netLessonCheck: (key: string, lesson: string, answers: Record<string, number>, track = 'networking') =>
+    request<NetLessonResult>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/lessons/${encodeURIComponent(lesson)}/check`, { method: 'POST', body: { answers } }),
+  netLab: (key: string, answers: Record<string, string | number>, track = 'networking') =>
+    request<NetTaskResult>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/lab`, { method: 'POST', body: { answers } }),
+  netSoc: (key: string, answers: Record<string, string | number>, conclusion: string, track = 'networking') =>
+    request<NetSocResult>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/soc`, { method: 'POST', body: { answers, conclusion } }),
+  netPt: (key: string, id: string, done: boolean, track = 'networking') =>
+    request<{ id: string; done: boolean }>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/pt/${encodeURIComponent(id)}`, { method: 'PUT', body: { done } }),
+  trackExt: (track: string, key: string, id: string, done: boolean) =>
+    request<{ id: string; done: boolean }>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/ext/${encodeURIComponent(id)}`, { method: 'PUT', body: { done } }),
+  reportSave: (track: string, key: string, sections: Record<string, string>) =>
+    request<{ saved: boolean; updated_at: string }>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/report`, { method: 'PUT', body: { sections } }),
+  reportSubmit: (track: string, key: string, sections: Record<string, string>) =>
+    request<ReportResult>(`/learning/tracks/${encodeURIComponent(track)}/${encodeURIComponent(key)}/report/submit`, { method: 'POST', body: { sections } }),
   labMeta: () => request<{ datasets: LabDataset[]; rules: LabRule[] }>('/detection/lab/datasets'),
   labRun: (body: { rule_id: string; dataset: string; threshold?: number | null; timeframe_seconds?: number | null }) =>
     request<LabResult>('/detection/lab/run', { method: 'POST', body }),

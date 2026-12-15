@@ -1,6 +1,6 @@
 import { Award, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { BackLink } from '../components/ui/BackLink'
 import { Callout } from '../components/ui/Callout'
 import { Spinner } from '../components/ui/Spinner'
@@ -12,23 +12,25 @@ function formatDate(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(new Date(iso))
 }
 
-/** The Networking track certificate. Issued by the server only once every module is complete. */
+/** A track certificate. Issued (and stored) by the server only once the track's requirements are met. */
 export function CertificatePage() {
   const { user } = useAuth()
+  const { track = 'networking' } = useParams()
+  const base = track === 'networking' ? '/learning/networking' : `/learning/tracks/${track}`
   const [c, setC] = useState<TrackCertificate | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let cancelled = false
-    api.networkingCertificate().then((d) => { if (!cancelled) setC(d) }, (e: Error) => { if (!cancelled) setError(e.message) })
+    api.trackCertificate(track).then((d) => { if (!cancelled) setC(d) }, (e: Error) => { if (!cancelled) setError(e.message) })
     return () => { cancelled = true }
-  }, [])
+  }, [track])
   if (!user) return null
 
   return (
     <div className="mx-auto max-w-[1000px] space-y-4 px-4 py-6 sm:px-6">
       <div className="print:hidden">
-        <BackLink to="/learning/networking" label="Back to Networking modules" />
-        <h2 className="text-xl font-semibold">Networking certificate</h2>
+        <BackLink to={base} label={`Back to ${c?.track ?? 'track'} modules`} />
+        <h2 className="text-xl font-semibold">{c?.track ?? ''} certificate</h2>
       </div>
       {error && <Callout tone="error">{error}</Callout>}
       {!c && !error && <div className="flex justify-center p-10"><Spinner /></div>}
@@ -37,7 +39,12 @@ export function CertificatePage() {
           <span lang="az">
             Sertifikat bütün {c.modules_total} modul tamamlandıqdan sonra verilir. Hazırda {c.modules_completed} / {c.modules_total} modul tamamlanıb.
           </span>{' '}
-          <Link to="/learning/networking" className="text-accent hover:underline">Continue the track</Link>
+          {c.requirements && (
+            <ul className="my-2 space-y-0.5" lang="az">
+              {c.requirements.map((r) => <li key={r.key}>{r.done >= r.total ? '✓' : '○'} {r.label}: {r.done} / {r.total}</li>)}
+            </ul>
+          )}
+          <Link to={base} className="text-accent hover:underline">Continue the track</Link>
         </Callout>
       )}
       {c?.earned && c.certificate_id && c.completed_at && (
@@ -64,7 +71,10 @@ export function CertificatePage() {
               <div><div className="border-t border-slate-400 pt-1 font-semibold">Michael Carter</div><div className="text-slate-500">Mentor, SOC Academy</div></div>
               <div><div className="border-t border-slate-400 pt-1 font-mono font-semibold">{c.certificate_id}</div><div className="text-slate-500">Certificate ID</div></div>
             </div>
-            <p className="mt-8 text-[10px] text-slate-400">Training simulation certificate. Issued for work on synthetic, authorized lab data.</p>
+            <p className="mt-8 text-[10px] text-slate-400">
+              Training simulation certificate. Issued for work on synthetic, authorized lab data.
+              Verify at {window.location.origin}/verify/{c.certificate_id}
+            </p>
           </article>
         </>
       )}

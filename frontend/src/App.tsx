@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { PublicOnly, RequireStage } from './auth/guards'
 import { AppShell } from './components/layout/AppShell'
 import { MODULES } from './config/navigation'
@@ -32,6 +32,7 @@ import { PerformancePage } from './pages/PerformancePage'
 import { ScenarioPage } from './pages/ScenarioPage'
 import { TopicPage } from './pages/TopicPage'
 import { CertificatePage } from './pages/CertificatePage'
+import { VerifyCertificatePage } from './pages/VerifyCertificatePage'
 import { NetworkingTrackPage } from './pages/NetworkingTrackPage'
 import { NetworkModulePage } from './pages/NetworkModulePage'
 import { NetworkToolsPage } from './pages/NetworkToolsPage'
@@ -51,6 +52,7 @@ export default function App() {
           </PublicOnly>
         }
       />
+      <Route path="/verify/:certId" element={<VerifyCertificatePage />} />
       <Route
         path="/signup"
         element={
@@ -108,6 +110,10 @@ export default function App() {
         <Route path="learning/networking/certificate" element={<CertificatePage />} />
         <Route path="learning/networking/tools" element={<NetworkToolsPage />} />
         <Route path="learning/networking/:moduleKey" element={<NetworkModulePage />} />
+        <Route path="learning/tracks/networking" element={<Navigate to="/learning/networking" replace />} />
+        <Route path="learning/tracks/:track" element={<NetworkingTrackPage />} />
+        <Route path="learning/tracks/:track/certificate" element={<CertificatePage />} />
+        <Route path="learning/tracks/:track/:moduleKey" element={<NetworkModulePage />} />
         <Route path="performance" element={<PerformancePage />} />
         {MODULES.filter((m) => !IMPLEMENTED.has(m.path)).map((m) => (
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />

@@ -1150,7 +1150,12 @@ export interface DecisionPoint {
 export type ConclusionKey = 'alert_summary' | 'objective' | 'evidence_summary' | 'timeline_findings' | 'related_events' | 'reasoning' | 'next_steps'
 
 // ---- Learning tracks (Networking)
-export interface TrackSummary { key: string; title: string; modules: number; available: number; completed: number }
+export interface TrackSummary {
+  key: string; title: string; modules: number; available: number; completed: number
+  title_az?: string; icon?: string; summary?: string; path?: string
+}
+export interface TrackInfo { key: string; title: string; title_az: string; icon: string; summary: string; path: string }
+export type TaskLevel = 'beginner' | 'intermediate' | 'advanced'
 
 export type NetModuleStatusKind = 'ready' | 'draft' | 'planned'
 
@@ -1167,6 +1172,10 @@ export interface NetModuleStatus {
   pt_done: string[]
   xp_earned: number
   xp_possible: number
+  ext_done?: string[]
+  report_open?: boolean
+  report_passed?: boolean
+  report_best?: number | null
 }
 
 export interface NetModuleSummary extends NetModuleStatus {
@@ -1183,6 +1192,8 @@ export interface NetModuleSummary extends NetModuleStatus {
   pt_tasks: number
   lab_tasks: number
   soc_tasks: number
+  ext_tasks?: number
+  capstone?: boolean
 }
 
 export interface NetPacket {
@@ -1206,6 +1217,7 @@ export interface NetTask {
   hint: string
   evidence: string
   options: string[]
+  level?: TaskLevel
 }
 
 export interface NetSection {
@@ -1233,7 +1245,7 @@ export interface NetLesson {
   title: string
   short: string
   sections: NetSection[]
-  questions: { id: string; text: string; options: string[] }[]
+  questions: { id: string; text: string; options: string[]; context?: string }[]
   pass_mark: number
   pt: NetPTLab[]
 }
@@ -1254,6 +1266,51 @@ export interface NetSoc {
   tasks: NetTask[]
   pass_mark: number
   conclusion: string
+  level?: TaskLevel
+}
+
+export interface ExtTask {
+  id: string
+  tool: string
+  title: string
+  setup: string[]
+  steps: { kind: 'do' | 'cmd' | 'look' | 'check' | 'site'; text: string }[]
+  expected: string
+  checklist: string[]
+  note: string
+  required: boolean
+}
+
+export interface ReportSectionResult { key: string; title: string; points: number; max: number; notes: string[] }
+export interface ReportReveal {
+  model_report?: { key: string; title: string; text: string }[]
+  not_iocs?: { value: string; why: string }[]
+}
+export interface ReportResult extends ReportReveal {
+  score: number
+  passed: boolean
+  pass_mark: number
+  sections: ReportSectionResult[]
+  submissions: number
+}
+export interface ReportView extends ReportReveal {
+  form: { sections: { key: string; title: string; hint: string }[]; pass_mark: number; min_actions: number }
+  open: boolean
+  draft: Record<string, string>
+  status: 'draft' | 'submitted'
+  score: number | null
+  best_score: number | null
+  submissions: number
+  last: Omit<ReportResult, 'submissions'> | null
+  submitted_at: string | null
+}
+export interface CertificateCheck {
+  valid: boolean
+  certificate_id: string
+  full_name: string
+  track: string
+  completed_at: string
+  issued_at: string
 }
 
 export interface NetModuleDetail extends NetModuleSummary {
@@ -1263,6 +1320,9 @@ export interface NetModuleDetail extends NetModuleSummary {
   lab: NetLab | null
   soc: NetSoc | null
   history: { part: string; item: string; correct: number; total: number; passed: boolean; created_at: string }[]
+  track?: TrackInfo
+  ext?: ExtTask[]
+  report?: ReportView
 }
 
 export interface NetLessonResult {
@@ -1282,6 +1342,19 @@ export interface NetTaskResult {
 export interface NetSocResult extends NetTaskResult {
   model_answer: string
   key_points: string[]
+  solution?: { heading: string; text: string }[]
+}
+
+export interface TrackDetail {
+  key: string
+  title: string
+  categories: { key: string; title: string }[]
+  modules: NetModuleSummary[]
+  title_az?: string
+  icon?: string
+  summary?: string
+  path?: string
+  cert_rule?: 'networking' | 'full'
 }
 
 export type UserRole = 'trainee_analyst' | 'junior_analyst' | 'senior_analyst' | 'soc_manager' | 'admin'
@@ -1340,6 +1413,9 @@ export interface TrackCertificate {
   modules_total: number
   modules_completed: number
   earned: boolean
+  track_key?: string
+  requirements?: { key: string; label: string; done: number; total: number }[]
+  issued_at?: string
   certificate_id?: string
   full_name?: string
   completed_at?: string

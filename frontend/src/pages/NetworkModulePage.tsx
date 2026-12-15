@@ -7,6 +7,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BackLink } from '../components/ui/BackLink'
 import { useAuth } from '../auth/AuthContext'
 import { CaptureViewer, CiscoCli, LabTerminal, SubnetCalculator } from '../components/networking/LabTools'
+import { ExtTasks } from '../components/tracks/ExtTasks'
+import { LevelBadge } from '../components/tracks/LevelBadge'
+import { ReportForm } from '../components/tracks/ReportForm'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Callout } from '../components/ui/Callout'
@@ -19,12 +22,17 @@ import type {
   NetLesson, NetLessonResult, NetModuleDetail, NetPTLab, NetPacket, NetSection, NetSocResult, NetTask, NetTaskResult, NetTool,
 } from '../lib/types'
 
-type Part = 'theory' | 'check' | 'lab' | 'soc' | 'done'
-const PARTS: Part[] = ['theory', 'check', 'lab', 'soc', 'done']
+type Part = 'theory' | 'check' | 'lab' | 'soc' | 'report' | 'tools' | 'done'
+const PARTS: Part[] = ['theory', 'check', 'lab', 'soc', 'report', 'tools', 'done']
 const TOOL_LABEL: Record<NetTool, string> = {
   terminal: 'Terminal', capture: 'Wireshark capture', subnet: 'Subnet calculator', evidence: 'Evidence', cli: 'Cisco CLI',
 }
-const PART_NAME: Record<string, string> = { lesson: 'lesson', lab: 'lab', soc: 'SOC', theory: 'theory (v1)', practice: 'practice (v1)' }
+const PART_NAME: Record<string, string> = { lesson: 'lesson', lab: 'lab', soc: 'SOC', report: 'report', theory: 'theory (v1)', practice: 'practice (v1)' }
+
+/** Which track a module page belongs to: Networking keeps /learning/networking, the others /learning/tracks/:track. */
+function trackBase(track: string) {
+  return track === 'networking' ? '/learning/networking' : `/learning/tracks/${track}`
+}
 
 function Result({ ok, text }: { ok: boolean; text: string }) {
   return (
@@ -162,8 +170,8 @@ function LessonNav({ lessons, current, onSelect, status, extra }: {
   )
 }
 
-function Theory({ mod, lesson, setLesson, goCheck, reload }: {
-  mod: NetModuleDetail; lesson: number; setLesson: (i: number) => void; goCheck: () => void; reload: () => Promise<void>
+function Theory({ track, mod, lesson, setLesson, goCheck, reload }: {
+  track: string; mod: NetModuleDetail; lesson: number; setLesson: (i: number) => void; goCheck: () => void; reload: () => Promise<void>
 }) {
   const [faq, setFaq] = useState(false)
   const ls = mod.theory[lesson]
@@ -196,7 +204,7 @@ function Theory({ mod, lesson, setLesson, goCheck, reload }: {
           </header>
           {ls.sections.map((s) => <SectionView key={s.heading} s={s} />)}
           {ls.pt.map((p) => (
-            <PTCard key={p.id} pt={p} done={mod.pt_done.includes(p.id)} onToggle={async (v) => { await api.netPt(mod.key, p.id, v); await reload() }} />
+            <PTCard key={p.id} pt={p} done={mod.pt_done.includes(p.id)} onToggle={async (v) => { await api.netPt(mod.key, p.id, v, track); await reload() }} />
           ))}
           <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-4" lang="en">
             {lesson > 0 ? <Button variant="ghost" onClick={() => select(lesson - 1)}><ArrowLeft className="size-4" aria-hidden /> Previous lesson</Button> : <span />}
@@ -236,8 +244,8 @@ function Choice({ name, options, value, onChange, disabled, correct }: {
   )
 }
 
-function Check({ mod, lesson, setLesson, reload, goLab }: {
-  mod: NetModuleDetail; lesson: number; setLesson: (i: number) => void; reload: () => Promise<void>; goLab: () => void
+function Check({ track, mod, lesson, setLesson, reload, goLab }: {
+  track: string; mod: NetModuleDetail; lesson: number; setLesson: (i: number) => void; reload: () => Promise<void>; goLab: () => void
 }) {
   const withQ = mod.theory.map((l, i) => [l, i] as const).filter(([l]) => l.questions.length > 0)
   const idx = withQ.some(([, i]) => i === lesson) ? lesson : (withQ.find(([l]) => !mod.lesson_status[l.key])?.[1] ?? withQ[0]?.[1] ?? 0)
@@ -252,7 +260,7 @@ function Check({ mod, lesson, setLesson, reload, goLab }: {
   const byId = Object.fromEntries((result?.results ?? []).map((r) => [r.id, r]))
   const submit = async () => {
     setBusy(true); setError(null)
-    try { const r = await api.netLessonCheck(mod.key, ls.key, answers); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try { const r = await api.netLessonCheck(mod.key, ls.key, answers, track); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   const nextOpen = withQ.find(([l, i]) => i !== idx && !mod.lesson_status[l.key])
   return (
@@ -273,6 +281,7 @@ function Check({ mod, lesson, setLesson, reload, goLab }: {
               <li key={q.id}>
                 <fieldset>
                   <legend className="text-sm font-medium">{qi + 1}. {q.text}</legend>
+                  {q.context && <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap rounded-md border border-line bg-[#050b14] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-fg-muted">{q.context}</pre>}
                   <Choice name={`${ls.key}-${q.id}`} options={q.options} value={answers[q.id]} disabled={!!result} correct={r?.correct_option}
                     onChange={(oi) => setAnswers((a) => ({ ...a, [q.id]: oi }))} />
                   {r && <Result ok={r.is_correct} text={r.explanation} />}
@@ -314,6 +323,7 @@ function TaskList({ tasks, answers, setAnswers, result, onTool }: {
           <li key={t.id} className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">{i + 1}. {t.prompt}</span>
+              <LevelBadge level={t.level} />
               {t.tool !== 'evidence' && onTool ? (
                 <button type="button" lang="en" onClick={() => onTool(t.tool)} className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-fg-subtle hover:border-accent hover:text-fg">{TOOL_LABEL[t.tool]}</button>
               ) : <span lang="en" className="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-fg-subtle">{TOOL_LABEL[t.tool]}</span>}
@@ -330,13 +340,20 @@ function TaskList({ tasks, answers, setAnswers, result, onTool }: {
                 className={cn('w-full rounded-md border bg-surface-2 px-3 py-1.5 font-mono text-sm outline-none focus:border-accent',
                   r ? (r.is_correct ? 'border-emerald-800' : 'border-rose-800') : 'border-line-strong')} />
             )}
-            {t.hint && !r && <p className="text-[11px] text-fg-subtle">İpucu: {t.hint}</p>}
+            {t.hint && !r && (t.level === 'intermediate' ? <Hint text={t.hint} /> : <p className="text-[11px] text-fg-subtle">İpucu: {t.hint}</p>)}
             {r && <Result ok={r.is_correct} text={`${r.is_correct ? '' : `Düzgün cavab: ${r.expected}. `}${r.explanation}`} />}
           </li>
         )
       })}
     </ol>
   )
+}
+
+/** Intermediate tasks: the hint is there, but only on request. */
+function Hint({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return open ? <p className="text-[11px] text-fg-subtle">İpucu: {text}</p>
+    : <button type="button" onClick={() => setOpen(true)} className="text-[11px] text-accent hover:underline">Show hint</button>
 }
 
 const complete = (tasks: NetTask[], a: Record<string, string | number>) =>
@@ -382,7 +399,7 @@ function ToolBus({ set }: { set: (t: NetTool) => void }) {
 }
 const showTool = (t: NetTool) => bus.dispatchEvent(new CustomEvent('tool', { detail: t }))
 
-function Lab({ mod, reload, goSoc }: { mod: NetModuleDetail; reload: () => Promise<void>; goSoc: () => void }) {
+function Lab({ track, mod, reload, goSoc }: { track: string; mod: NetModuleDetail; reload: () => Promise<void>; goSoc: () => void }) {
   const lab = mod.lab!
   const tools = [...new Set(lab.tasks.map((x) => x.tool))].filter((t) => t !== 'evidence')
   const [answers, setAnswers] = useState<Record<string, string | number>>({})
@@ -391,7 +408,7 @@ function Lab({ mod, reload, goSoc }: { mod: NetModuleDetail; reload: () => Promi
   const [error, setError] = useState<string | null>(null)
   const submit = async () => {
     setBusy(true); setError(null)
-    try { const r = await api.netLab(mod.key, body(lab.tasks, answers)); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try { const r = await api.netLab(mod.key, body(lab.tasks, answers), track); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="space-y-4">
@@ -435,20 +452,20 @@ function Lab({ mod, reload, goSoc }: { mod: NetModuleDetail; reload: () => Promi
             </ul>
           </section>
         )}
-        <section className="rounded-lg border border-line bg-surface p-5">
+        {(lab.platform.length > 0 || track === 'networking') && <section className="rounded-lg border border-line bg-surface p-5">
           <h3 className="text-sm font-semibold">CyberDefense-də</h3>
           <p className="mt-0.5 text-xs text-fg-subtle">Bu mövzunu platformanın SOC alətlərində görün.</p>
           <ul className="mt-2 space-y-1.5 text-sm">
             {lab.platform.map((l) => <li key={l.path + l.label}><Link to={l.path} className="inline-flex items-center gap-1 text-accent hover:underline">{l.label} <ExternalLink className="size-3" aria-hidden /></Link></li>)}
           </ul>
-          <Link to="/learning/networking/tools" className="mt-3 inline-block text-xs text-fg-muted hover:text-fg">All network lab tools →</Link>
-        </section>
+          {track === 'networking' && <Link to="/learning/networking/tools" className="mt-3 inline-block text-xs text-fg-muted hover:text-fg">All network lab tools →</Link>}
+        </section>}
       </div>
     </div>
   )
 }
 
-function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Promise<void>; goDone: () => void }) {
+function Soc({ track, mod, reload, goDone }: { track: string; mod: NetModuleDetail; reload: () => Promise<void>; goDone: () => void }) {
   const soc = mod.soc!
   const [answers, setAnswers] = useState<Record<string, string | number>>({})
   const [conclusion, setConclusion] = useState('')
@@ -457,7 +474,7 @@ function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Prom
   const [error, setError] = useState<string | null>(null)
   const submit = async () => {
     setBusy(true); setError(null)
-    try { const r = await api.netSoc(mod.key, body(soc.tasks, answers), conclusion.trim()); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try { const r = await api.netSoc(mod.key, body(soc.tasks, answers), conclusion.trim(), track); setResult(r); if (r.passed) await reload() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -465,6 +482,7 @@ function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Prom
         <div className="flex items-center gap-2">
           <ShieldAlert className="size-4 text-rose-300" aria-hidden />
           <h3 id="soc-title" className="text-sm font-semibold" lang="az">{soc.title}</h3>
+          <LevelBadge level={soc.level} />
         </div>
         <Body text={soc.brief} />
         {soc.evidence.map((e) => (
@@ -492,7 +510,7 @@ function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Prom
         {result ? (
           <div className="mt-4 space-y-3">
             <Callout tone={result.passed ? 'success' : 'warning'} title={`${result.correct} of ${result.total} correct`}>
-              {result.passed ? 'SOC scenario passed. The module is complete.' : 'Not passed yet. Compare your notes with the evidence and retry.'}
+              {result.passed ? (mod.report ? 'SOC scenario passed. Now write the incident report to complete the capstone.' : 'SOC scenario passed. The module is complete.') : 'Not passed yet. Compare your notes with the evidence and retry.'}
             </Callout>
             <div className="rounded-md border border-violet-900/60 bg-violet-950/20 px-3 py-2" lang="az">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-300">Mentor nümunə cavabı — öz nəticənizlə müqayisə edin</p>
@@ -501,6 +519,14 @@ function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Prom
                 <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-fg-muted">{result.key_points.map((k) => <li key={k}>{k}</li>)}</ul>
               )}
             </div>
+            {!!result.solution?.length && (
+              <section className="rounded-md border border-violet-900/60 bg-violet-950/10 px-3 py-2" lang="az" aria-label="Mentor solution">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-300">Mentor həlli</p>
+                <dl className="mt-1 space-y-2">
+                  {result.solution.map((x) => <div key={x.heading}><dt className="text-xs font-semibold">{x.heading}</dt><dd><Body text={x.text} className="text-[13px]" /></dd></div>)}
+                </dl>
+              </section>
+            )}
             <div className="flex flex-wrap gap-2">
               {result.passed && <Button onClick={goDone}>See completion <ArrowRight className="size-4" aria-hidden /></Button>}
               <Button variant="secondary" onClick={() => { setResult(null); setAnswers({}) }}>Try again</Button>
@@ -512,7 +538,7 @@ function Soc({ mod, reload, goDone }: { mod: NetModuleDetail; reload: () => Prom
   )
 }
 
-function Done({ mod }: { mod: NetModuleDetail }) {
+function Done({ mod, base }: { mod: NetModuleDetail; base: string }) {
   const withQ = mod.theory.filter((l) => l.questions.length > 0)
   const passed = withQ.filter((l) => mod.lesson_status[l.key]).length
   const pts = mod.theory.reduce((a, l) => a + l.pt.length, 0)
@@ -520,7 +546,10 @@ function Done({ mod }: { mod: NetModuleDetail }) {
     ['Knowledge checks', passed === withQ.length, `${passed} / ${withQ.length} passed`],
     ['Practical lab', mod.lab_passed, mod.lab_best ? `best ${mod.lab_best.correct}/${mod.lab_best.total}` : 'not submitted'],
     ...(mod.soc_tasks > 0 ? [['SOC scenario', mod.soc_passed, mod.soc_best ? `best ${mod.soc_best.correct}/${mod.soc_best.total}` : 'not submitted'] as [string, boolean, string]] : []),
+    ...(mod.report ? [['Incident report', !!mod.report_passed, mod.report_best != null ? `best ${mod.report_best}/100` : 'not submitted'] as [string, boolean, string]] : []),
   ]
+  const ext = mod.ext ?? []
+  const extDone = mod.ext_done ?? []
   return (
     <section className="rounded-lg border border-line bg-surface p-5" aria-labelledby="done-title">
       <div className="flex items-center gap-2">
@@ -540,11 +569,17 @@ function Done({ mod }: { mod: NetModuleDetail }) {
             <span className="text-xs text-fg-muted">{mod.pt_done.length} / {pts}</span>
           </li>
         )}
+        {ext.length > 0 && (
+          <li className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+            <span className="flex items-center gap-2">{ext.filter((e) => e.required).every((e) => extDone.includes(e.id)) ? <CheckCircle2 className="size-4 text-emerald-400" aria-hidden /> : <Monitor className="size-4 text-fg-subtle" aria-hidden />}Real tool tasks (self-reported, no XP; required for the certificate)</span>
+            <span className="text-xs text-fg-muted">{extDone.length} / {ext.length}</span>
+          </li>
+        )}
       </ul>
       <p className="mt-3 text-sm">XP earned in this module: <span className="font-semibold tabular-nums">{mod.xp_earned}</span> / {mod.xp_possible}</p>
-      <p className="mt-1 text-xs text-fg-subtle">XP is given once each for a passed lesson check (5), the lab (40) and the SOC scenario (60). Retakes and clicks earn nothing.</p>
+      <p className="mt-1 text-xs text-fg-subtle">XP is given once each for a passed lesson check (5), the lab (40) and the SOC scenario (60){mod.report ? ' and the incident report (80)' : ''}. Retakes, clicks and real tool tasks earn nothing.</p>
       {mod.completed && mod.nav.next && (
-        <Link to={`/learning/networking/${mod.nav.next}`} className="mt-4 inline-flex items-center gap-1 rounded-md bg-accent-strong px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-500">
+        <Link to={`${base}/${mod.nav.next}`} className="mt-4 inline-flex items-center gap-1 rounded-md bg-accent-strong px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-500">
           Next module <ArrowRight className="size-4" aria-hidden />
         </Link>
       )}
@@ -554,7 +589,8 @@ function Done({ mod }: { mod: NetModuleDetail }) {
 
 export function NetworkModulePage() {
   const { user } = useAuth()
-  const { moduleKey = '' } = useParams()
+  const { moduleKey = '', track = 'networking' } = useParams()
+  const base = trackBase(track)
   const [sp, setSp] = useSearchParams()
   const [mod, setMod] = useState<NetModuleDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -562,24 +598,34 @@ export function NetworkModulePage() {
   const raw = sp.get('part') as Part | null
   const part: Part = raw && PARTS.includes(raw) ? raw : 'theory'
   const go = (p: Part) => { setSp(p === 'theory' ? {} : { part: p }); window.scrollTo?.({ top: 0 }) }
-  const reload = () => api.netModule(moduleKey).then(setMod, (e: Error) => setError(e.message))
+  const reload = () => api.netModule(moduleKey, track).then(setMod, (e: Error) => setError(e.message))
   useEffect(() => {
     let live = true
-    api.netModule(moduleKey).then((m) => { if (live) { setMod(m); setError(null); setLesson(0) } }, (e: Error) => live && setError(e.message))
+    api.netModule(moduleKey, track).then((m) => { if (live) { setMod(m); setError(null); setLesson(0) } }, (e: Error) => live && setError(e.message))
     return () => { live = false }
-  }, [moduleKey])
+  }, [moduleKey, track])
 
   if (!user) return null
   if (error && mod?.key !== moduleKey) return <div className="mx-auto max-w-[1280px] px-6 py-6"><Callout tone="error">{error}</Callout></div>
   if (!mod || mod.key !== moduleKey) return <div className="flex justify-center p-10"><Spinner /></div>
   const checks = mod.theory.filter((l) => l.questions.length > 0)
   const checksPassed = checks.filter((l) => mod.lesson_status[l.key]).length
+  const trackTitle = mod.track?.title ?? 'Networking'
+  const tabs: { value: Part; label: string }[] = [
+    { value: 'theory', label: 'Theory' },
+    { value: 'check', label: `Knowledge check ${checksPassed}/${checks.length}` },
+    { value: 'lab', label: mod.lab_open ? 'Practical lab' : 'Practical lab (locked)' },
+    ...(mod.soc_tasks > 0 ? [{ value: 'soc' as Part, label: mod.soc_open ? 'SOC scenario' : 'SOC scenario (locked)' }] : []),
+    ...(mod.report ? [{ value: 'report' as Part, label: 'Incident report' }] : []),
+    ...(mod.ext?.length ? [{ value: 'tools' as Part, label: `Real tools ${mod.ext_done?.length ?? 0}/${mod.ext.length}` }] : []),
+    { value: 'done', label: 'Completion' },
+  ]
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-4 px-6 py-6">
       <div>
-        <BackLink to="/learning/networking" label="Back to Networking modules" />
-        <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / <Link to="/learning/networking" className="hover:text-fg">Networking</Link> / Module {mod.num}</p>
+        <BackLink to={base} label={`Back to ${trackTitle} modules`} />
+        <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / <Link to={base} className="hover:text-fg">{trackTitle}</Link> / Module {mod.num}</p>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold"><span aria-hidden className="mr-1.5">{mod.icon}</span>{mod.title}</h2>
           {mod.status === 'draft' && <Badge tone="warning">Short version</Badge>}
@@ -592,21 +638,19 @@ export function NetworkModulePage() {
         {mod.status === 'draft' && <p className="mt-1 text-xs text-amber-300" lang="az">Bu modulun qısa versiyasıdır; tam versiya (daha çox alt başlıq, Packet Tracer və SOC ssenarisi) hazırlanır.</p>}
       </div>
 
-      <Tabs label="Module parts" value={part} onChange={go} tabs={[
-        { value: 'theory', label: `1 · Theory` },
-        { value: 'check', label: `2 · Knowledge check ${checksPassed}/${checks.length}` },
-        { value: 'lab', label: mod.lab_open ? '3 · Practical lab' : '3 · Practical lab (locked)' },
-        ...(mod.soc_tasks > 0 ? [{ value: 'soc' as Part, label: mod.soc_open ? '4 · SOC scenario' : '4 · SOC scenario (locked)' }] : []),
-        { value: 'done', label: `${mod.soc_tasks > 0 ? 5 : 4} · Completion` },
-      ]} />
+      <Tabs label="Module parts" value={part} onChange={go} tabs={tabs.map((t, i) => ({ ...t, label: `${i + 1} · ${t.label}` }))} />
 
-      {part === 'theory' && <Theory mod={mod} lesson={lesson} setLesson={setLesson} goCheck={() => go('check')} reload={reload} />}
-      {part === 'check' && <Check key={mod.key} mod={mod} lesson={lesson} setLesson={setLesson} reload={reload} goLab={() => go('lab')} />}
-      {part === 'lab' && (mod.lab ? <Lab key={mod.key} mod={mod} reload={reload} goSoc={() => go('soc')} />
+      {part === 'theory' && <Theory track={track} mod={mod} lesson={lesson} setLesson={setLesson} goCheck={() => go('check')} reload={reload} />}
+      {part === 'check' && <Check key={mod.key} track={track} mod={mod} lesson={lesson} setLesson={setLesson} reload={reload} goLab={() => go('lab')} />}
+      {part === 'lab' && (mod.lab ? <Lab key={mod.key} track={track} mod={mod} reload={reload} goSoc={() => go('soc')} />
         : <Locked text={`Praktiki lab bütün bilik yoxlamaları keçildikdən sonra açılır (${checksPassed}/${checks.length}).`} action={<Button onClick={() => go('check')}>Go to the knowledge check</Button>} />)}
-      {part === 'soc' && (mod.soc ? <Soc key={mod.key} mod={mod} reload={reload} goDone={() => go('done')} />
+      {part === 'soc' && (mod.soc ? <Soc key={mod.key} track={track} mod={mod} reload={reload} goDone={() => go('done')} />
         : <Locked text="SOC ssenarisi praktiki lab keçildikdən sonra açılır." action={<Button onClick={() => go('lab')}>Go to the lab</Button>} />)}
-      {part === 'done' && <Done mod={mod} />}
+      {part === 'report' && mod.report && <ReportForm key={mod.key} track={track} moduleKey={mod.key} report={mod.report} reload={reload} />}
+      {part === 'tools' && mod.ext && (
+        <ExtTasks tasks={mod.ext} done={mod.ext_done ?? []} onToggle={async (id, v) => { await api.trackExt(track, mod.key, id, v); await reload() }} />
+      )}
+      {part === 'done' && <Done mod={mod} base={base} />}
 
       {mod.history.length > 0 && (
         <p className="text-[11px] text-fg-subtle">
@@ -615,8 +659,8 @@ export function NetworkModulePage() {
       )}
 
       <nav className="flex justify-between text-sm" aria-label="Module navigation">
-        {mod.nav.previous ? <Link to={`/learning/networking/${mod.nav.previous}`} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg"><ArrowLeft className="size-4" aria-hidden /> Previous module</Link> : <span />}
-        {mod.nav.next ? <Link to={`/learning/networking/${mod.nav.next}`} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg">Next module<ArrowRight className="size-4" aria-hidden /></Link> : <span />}
+        {mod.nav.previous ? <Link to={`${base}/${mod.nav.previous}`} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg"><ArrowLeft className="size-4" aria-hidden /> Previous module</Link> : <span />}
+        {mod.nav.next ? <Link to={`${base}/${mod.nav.next}`} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg">Next module<ArrowRight className="size-4" aria-hidden /></Link> : <span />}
       </nav>
     </div>
   )

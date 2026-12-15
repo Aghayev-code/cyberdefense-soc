@@ -253,6 +253,40 @@ const ENTRIES: Entry[] = [
     terms: [T.xp],
   },
   {
+    match: (path) => /^\/learning\/tracks\/[^/]+\/certificate$/.test(path),
+    title: 'Trek sertifikatı',
+    what: 'Trekin sertifikat tələbləri və sertifikatınız. Sertifikat bütün modullar, məcburi real alət tapşırıqları və yekun insident hesabatı tamamlananda verilir. Hər sertifikatın unikal ID-si və yoxlama linki var.',
+    steps: [
+      'Tələblər siyahısında hansı hissənin qaldığını görün.',
+      'Sertifikat verildikdən sonra yoxlama linkini işəgötürənə göndərə bilərsiniz: link yalnız ad, trek və tarixi göstərir.',
+    ],
+    terms: [T.xp],
+  },
+  {
+    match: (path) => /^\/learning\/tracks\/[^/]+\/[^/]+$/.test(path),
+    title: 'Trek modulu',
+    what: 'Hər modulun hissələri: "Theory" (nəzəriyyə), "Knowledge check" (hər alt başlığın sualları), "Practical lab" (simulyatorda 6–10 tapşırıq), "SOC scenario" (insident araşdırması və mentor həlli), "Real tools" (öz kompüterinizdə real alət tapşırıqları, XP vermir) və "Completion". Yekun modulda əlavə olaraq 10 bölməli "Incident report" var.',
+    steps: [
+      'Nəzəriyyəni oxuyun və hər alt başlığın bilik yoxlamasını keçin: lab yalnız bundan sonra açılır.',
+      'Labda tapşırıqların səviyyəsi var: Beginner tapşırıqda ipucu açıqdır, Intermediate-də "Show hint" ilə açılır, Advanced-də ipucu yoxdur.',
+      'Lab keçiləndə SOC ssenarisi açılır. Düzgün cavablar və mentor həlli yalnız göndərəndən sonra göstərilir.',
+      'Yekun hesabat rubrika ilə 100 bal üzərindən qiymətləndirilir, keçid balı 70-dir. Nümunə hesabat keçəndə və ya 3 cəhddən sonra açılır.',
+      '"Real tools" tapşırıqlarında yoxlama siyahısını tamamlayıb "I completed this task" basın: bu sertifikat üçün lazımdır, amma XP vermir.',
+    ],
+    terms: [T.xp],
+  },
+  {
+    match: starts('/learning/tracks/'),
+    title: 'Öyrənmə treki',
+    what: 'Trekin yol xəritəsi: bölmələr və modullar. Bütün treklər eyni sintetik şirkətin (CDS Lab Corp) hadisələri üzərində qurulub, real sistemlərə heç bir sorğu getmir. "hazırlanır" yazılan modullar hələ yazılır.',
+    steps: [
+      'Modulları ardıcıllıqla keçin: 1-ci moduldan başlayın.',
+      'Hər modul kartında dərs, lab, SOC, real alət tapşırıqları və hesabat vəziyyəti görünür.',
+      'Bütün tələblər tamamlananda "Certificate" düyməsi ilə sertifikatınızı alın.',
+    ],
+    terms: [T.xp],
+  },
+  {
     match: starts('/learning/networking/tools'),
     title: 'Şəbəkə lab alətləri',
     what: 'Brauzerdə işləyən lab terminalı, SW1 switch-inin Cisco CLI simulyatoru və subnet kalkulyatoru (sintetik şəbəkə, real sistemə sorğu getmir), həmçinin Cisco Packet Tracer, Wireshark və Nmap üçün öz kompüterinizdə addım-addım təlimat.',
@@ -292,6 +326,7 @@ const ENTRIES: Entry[] = [
       'Sonra "Scenarios" tabına keçin və "beginner" (başlanğıc) səviyyəli ssenari ilə başlayın.',
       'Hər ssenaridən sonra mentorun rəyini oxuyun: ən çox oradan öyrənəcəksiniz.',
       'Tabların altındakı "Tracks" sırasında "Networking" bölməsi var: şəbəkə mövzuları nəzəri və praktiki hissələrlə.',
+      'Eyni sırada yeni treklər də var: Windows Event Logs, Linux Logs, SIEM, Phishing və Malware Triage. "hazırlanır" yazılan treklər mərhələ-mərhələ açılır.',
     ],
     terms: [T.investigation, T.xp],
   },
