@@ -165,6 +165,8 @@ def module_detail(track: str, key: str, user: User = Depends(require_permission(
            "soc": engine.soc(m) if status["soc_open"] else None,
            "history": [{"part": a.part, "item": a.item, "correct": a.correct, "total": a.total, "passed": a.passed,
                         "created_at": a.created_at} for a in attempts if a.part not in ("pt", "ext")][:10]}
+    if tr.key != "networking":
+        out["track"] = _track_out(tr)
     if m.ext:
         out["ext"] = engine.ext(m)      # real-tool tasks can be done at any time; they are never graded
     if m.report:
