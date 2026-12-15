@@ -63,6 +63,8 @@ import type {
   LabRule,
   MitreTechniqueRow,
   Performance,
+  Leaderboard,
+  TrackCertificate,
   ScenarioDetail,
   ScenarioRunOut,
   ScenarioSummary,
@@ -333,6 +335,7 @@ export const api = {
   glossary: () => request<{ items: GlossaryEntry[] }>('/learning/glossary'),
   tracks: () => request<{ items: TrackSummary[] }>('/learning/tracks'),
   networking: () => request<{ key: string; title: string; categories: { key: string; title: string }[]; modules: NetModuleSummary[] }>('/learning/tracks/networking'),
+  networkingCertificate: () => request<TrackCertificate>('/learning/tracks/networking/certificate'),
   netModule: (key: string) => request<NetModuleDetail>(`/learning/tracks/networking/${encodeURIComponent(key)}`),
   netLessonCheck: (key: string, lesson: string, answers: Record<string, number>) =>
     request<NetLessonResult>(`/learning/tracks/networking/${encodeURIComponent(key)}/lessons/${encodeURIComponent(lesson)}/check`, { method: 'POST', body: { answers } }),
@@ -347,4 +350,5 @@ export const api = {
     request<LabResult>('/detection/lab/run', { method: 'POST', body }),
   mitreMatrix: () => request<{ tactics: { id: string; name: string }[]; techniques: MitreTechniqueRow[] }>('/mitre/techniques'),
   performance: () => request<Performance>('/performance/me'),
+  leaderboard: () => request<Leaderboard>('/performance/leaderboard'),
 }

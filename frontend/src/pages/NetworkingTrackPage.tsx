@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, FlaskConical, Lock, ShieldAlert, Wrench } from 'lucide-react'
+import { Award, CheckCircle2, Clock, FlaskConical, Lock, ShieldAlert, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
@@ -90,6 +90,12 @@ export function NetworkingTrackPage() {
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Modules completed"
               aria-valuenow={active.length ? Math.round((done / active.length) * 100) : 0} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-accent" style={{ width: `${active.length ? (done / active.length) * 100 : 0}%` }} />
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-xs">
+              <Award className={cn('size-4', active.length > 0 && done === active.length ? 'text-amber-400' : 'text-fg-subtle')} aria-hidden />
+              {active.length > 0 && done === active.length
+                ? <Link to="/learning/networking/certificate" className="font-medium text-accent hover:underline">View your certificate</Link>
+                : <span className="text-fg-subtle" lang="az">Sertifikat bütün modullar tamamlananda açılır ({active.length - done} modul qalıb).</span>}
             </div>
           </div>
           {data.categories.map((c) => {

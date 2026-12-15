@@ -31,6 +31,7 @@ import { MitrePage } from './pages/MitrePage'
 import { PerformancePage } from './pages/PerformancePage'
 import { ScenarioPage } from './pages/ScenarioPage'
 import { TopicPage } from './pages/TopicPage'
+import { CertificatePage } from './pages/CertificatePage'
 import { NetworkingTrackPage } from './pages/NetworkingTrackPage'
 import { NetworkModulePage } from './pages/NetworkModulePage'
 import { NetworkToolsPage } from './pages/NetworkToolsPage'
@@ -104,6 +105,7 @@ export default function App() {
         <Route path="learning/topics/:topicKey" element={<TopicPage />} />
         <Route path="learning/scenarios/:scenarioKey" element={<ScenarioPage />} />
         <Route path="learning/networking" element={<NetworkingTrackPage />} />
+        <Route path="learning/networking/certificate" element={<CertificatePage />} />
         <Route path="learning/networking/tools" element={<NetworkToolsPage />} />
         <Route path="learning/networking/:moduleKey" element={<NetworkModulePage />} />
         <Route path="performance" element={<PerformancePage />} />

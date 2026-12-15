@@ -237,6 +237,12 @@ def networking_track(user: User = Depends(require_permission(Permission.TRAINING
             "modules": [{**track.summary(m), **_public_status(m, attempts)} for m in networking.MODULES]}
 
 
+# Declared before /{key} so that "certificate" is not read as a module key.
+@router.get("/learning/tracks/networking/certificate")
+def networking_certificate(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    return perf_svc.networking_certificate(user, _track_attempts(db, user))
+
+
 @router.get("/learning/tracks/networking/{key}")
 def networking_module(key: str, user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
     m = _module(key)
@@ -277,6 +283,9 @@ def _record(db: Session, request: Request, user: User, m, part: str, item: str, 
     audit.record(db, action=f"learning.track_{part}", outcome="success", request=request, actor=user, target_type="track_module",
                  target_id=f"{networking.TRACK}:{m.key}{':' + item if item else ''}",
                  details={"correct": result["correct"], "total": result["total"]})
+    db.flush()
+    if result["passed"]:
+        perf_svc.sync_ledger(db, user)  # keep XP (and the leaderboard) current as work is passed
     db.commit()
 
 
@@ -382,6 +391,14 @@ def lab_run(body: LabRunBody, request: Request, user: User = Depends(require_per
 
 
 # ---------------------------------------------------------------- My Performance
+
+@router.get("/performance/leaderboard")
+def leaderboard(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):
+    perf_svc.sync_ledger(db, user)
+    db.commit()
+    return perf_svc.leaderboard(db, user)
+
+
 
 @router.get("/performance/me")
 def my_performance(user: User = Depends(require_permission(Permission.TRAINING_ACCESS)), db: Session = Depends(get_db)):

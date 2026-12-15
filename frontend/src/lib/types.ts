@@ -1328,3 +1328,20 @@ export interface SignupInput {
   full_name: string
   password: string
 }
+
+export interface LeaderboardEntry { rank: number; name: string; xp: number; level: string; is_you: boolean }
+export interface Leaderboard {
+  entries: LeaderboardEntry[]
+  total_ranked: number
+  me: { rank: number; xp: number; level: string } | null
+}
+export interface TrackCertificate {
+  track: string
+  modules_total: number
+  modules_completed: number
+  earned: boolean
+  certificate_id?: string
+  full_name?: string
+  completed_at?: string
+  xp?: number
+}

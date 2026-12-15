@@ -9,6 +9,7 @@ import { Card } from '../components/ui/Card'
 import { EmptyState } from '../components/ui/EmptyState'
 import { MentorNote } from '../components/ui/MentorNote'
 import { Spinner } from '../components/ui/Spinner'
+import { LeaderboardCard } from '../components/performance/LeaderboardCard'
 import { WorkspaceStats } from '../components/performance/WorkspaceStats'
 import { OUTCOME_LABEL, VERDICT_LABEL } from '../config/investigation'
 import { XP_SOURCE_LABEL } from '../config/training'
@@ -175,10 +176,13 @@ export function PerformancePage() {
         </Card>
       </div>
 
-      <Card title="How XP is earned">
-        <ul className="list-disc space-y-1 pl-4 text-xs text-fg-muted">{p.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-        <p className="mt-3 text-xs text-fg-subtle">Levels: {p.levels.map((l) => `${l.name} (${formatNumber(l.floor)})`).join(' · ')}</p>
-      </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <LeaderboardCard />
+        <Card title="How XP is earned">
+          <ul className="list-disc space-y-1 pl-4 text-xs text-fg-muted">{p.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+          <p className="mt-3 text-xs text-fg-subtle">Levels: {p.levels.map((l) => `${l.name} (${formatNumber(l.floor)})`).join(' · ')}</p>
+        </Card>
+      </div>
     </div>
   )
 }

@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.enums import InvestigationStatus
@@ -233,3 +233,56 @@ def workspace_stats(submitted: list[Investigation], runs: list[ScenarioRun]) -> 
         "trend": trend[-12:],
         "improvement": round(mean(last) - mean(first), 1) if first and last else None,
     }
+
+
+LEADERBOARD_SIZE = 20
+
+
+def _display_name(full_name: str) -> str:
+    """First name and last initial only: the leaderboard is visible to every analyst, across workspaces."""
+    parts = full_name.split()
+    if not parts:
+        return "Analyst"
+    return parts[0] if len(parts) == 1 else f"{parts[0]} {parts[-1][0]}."
+
+
+def leaderboard(db: Session, me: User) -> dict[str, Any]:
+    """Rank analysts by XP earned from evaluated work (the XP ledger). Ties: whoever reached it first."""
+    total = func.sum(XpEntry.points).label("xp")
+    last = func.max(XpEntry.occurred_at).label("last")
+    rows = db.execute(
+        select(User.id, User.full_name, total, last)
+        .join(XpEntry, XpEntry.user_id == User.id)
+        .where(User.is_active.is_(True), User.is_system_account.is_(False))
+        .group_by(User.id, User.full_name)
+        .having(func.sum(XpEntry.points) > 0)
+        .order_by(total.desc(), last.asc(), User.id.asc())
+    ).all()
+    ranked = [{"rank": i + 1, "user_id": r.id, "name": _display_name(r.full_name), "xp": int(r.xp),
+               "level": level_for(int(r.xp))["name"]} for i, r in enumerate(rows)]
+    mine = next((x for x in ranked if x["user_id"] == me.id), None)
+    out = [{k: v for k, v in x.items() if k != "user_id"} | {"is_you": x["user_id"] == me.id} for x in ranked[:LEADERBOARD_SIZE]]
+    return {"entries": out, "total_ranked": len(ranked),
+            "me": {"rank": mine["rank"], "xp": mine["xp"], "level": mine["level"]} if mine else None}
+
+
+def networking_certificate(user: User, attempts: list[TrackAttempt]) -> dict[str, Any]:
+    """The Networking track certificate: issued once every module is complete, from graded attempts only."""
+    import hashlib
+
+    modules = [m for m in networking.MODULES if m.status != "planned"]
+    done, finished = 0, []
+    for m in modules:
+        st = net_progress.status(m, attempts)
+        if st["completed"]:
+            done += 1
+            finished.append(max(x["when"] for x in st["xp"]))
+    earned = bool(modules) and done == len(modules)
+    out: dict[str, Any] = {"track": networking.TITLE, "modules_total": len(modules), "modules_completed": done,
+                           "earned": earned}
+    if earned:
+        completed_at = max(finished)
+        digest = hashlib.sha256(f"{user.public_id}|{networking.TRACK}|{completed_at.isoformat()}".encode()).hexdigest()
+        out.update(certificate_id=f"CERT-NET-{digest[:10].upper()}", full_name=user.full_name, completed_at=completed_at,
+                   xp=sum(net_progress.xp_possible(m) for m in modules))
+    return out
