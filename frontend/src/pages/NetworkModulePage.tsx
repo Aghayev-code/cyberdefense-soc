@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { BackLink } from '../components/ui/BackLink'
 import { useAuth } from '../auth/AuthContext'
 import { CaptureViewer, CiscoCli, LabTerminal, SubnetCalculator } from '../components/networking/LabTools'
 import { Badge } from '../components/ui/Badge'
@@ -577,6 +578,7 @@ export function NetworkModulePage() {
   return (
     <div className="mx-auto max-w-[1280px] space-y-4 px-6 py-6">
       <div>
+        <BackLink to="/learning/networking" label="Back to Networking modules" />
         <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / <Link to="/learning/networking" className="hover:text-fg">Networking</Link> / Module {mod.num}</p>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold"><span aria-hidden className="mr-1.5">{mod.icon}</span>{mod.title}</h2>

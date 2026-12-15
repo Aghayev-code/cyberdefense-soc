@@ -12,6 +12,7 @@ import { DIFFICULTY_TONE, LOG_LABEL } from '../config/training'
 import { api } from '../lib/api'
 import { formatDateTime, formatDuration, formatNumber } from '../lib/format'
 import type { ScenarioDetail, ScenarioReview } from '../lib/types'
+import { BackLink } from '../components/ui/BackLink'
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -101,6 +102,7 @@ export function ScenarioPage() {
   return (
     <div className="mx-auto max-w-[1000px] space-y-4 px-6 py-6">
       <div>
+        <BackLink to="/learning?tab=scenarios" label="Back to scenarios" />
         <p className="text-xs text-fg-subtle"><Link to="/learning?tab=scenarios" className="hover:text-fg">Learning Center</Link> / Scenarios</p>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold"><span className="mr-2 font-mono text-base text-fg-subtle">{s.key}</span>{s.title}</h2>

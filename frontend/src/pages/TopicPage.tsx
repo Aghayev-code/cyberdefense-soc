@@ -12,6 +12,7 @@ import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
 import type { CheckResult, TopicDetail } from '../lib/types'
+import { BackLink } from '../components/ui/BackLink'
 
 export function TopicPage() {
   const { user } = useAuth()
@@ -57,6 +58,7 @@ export function TopicPage() {
   return (
     <div className="mx-auto max-w-[900px] space-y-5 px-6 py-6">
       <div>
+        <BackLink to="/learning" label="Back to Learning Center" />
         <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / Topic</p>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold">{topic.title}</h2>

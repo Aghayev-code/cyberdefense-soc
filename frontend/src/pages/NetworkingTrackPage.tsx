@@ -7,6 +7,7 @@ import { Spinner } from '../components/ui/Spinner'
 import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import type { NetModuleSummary } from '../lib/types'
+import { BackLink } from '../components/ui/BackLink'
 
 function StatusBadge({ m }: { m: NetModuleSummary }) {
   if (m.status === 'planned') return <Badge><Clock className="size-3" aria-hidden /> Hazırlanır</Badge>
@@ -64,6 +65,7 @@ export function NetworkingTrackPage() {
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 px-6 py-6">
       <div>
+        <BackLink to="/learning" label="Back to Learning Center" />
         <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / Track</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Networking</h2>

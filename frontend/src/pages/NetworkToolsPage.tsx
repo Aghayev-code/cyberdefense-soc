@@ -2,6 +2,7 @@ import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CiscoCli, LabTerminal, SubnetCalculator } from '../components/networking/LabTools'
 import { Callout } from '../components/ui/Callout'
+import { BackLink } from '../components/ui/BackLink'
 
 const GUIDES: { tool: string; what: string; steps: string[]; link?: { label: string; href: string } }[] = [
   {
@@ -51,6 +52,7 @@ export function NetworkToolsPage() {
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 px-6 py-6">
       <div>
+        <BackLink to="/learning/networking" label="Back to Networking modules" />
         <p className="text-xs text-fg-subtle"><Link to="/learning" className="hover:text-fg">Learning Center</Link> / <Link to="/learning/networking" className="hover:text-fg">Networking</Link> / Tools</p>
         <h2 className="text-xl font-semibold">Network lab tools</h2>
         <p className="mt-1 max-w-3xl text-sm text-fg-muted" lang="az">
