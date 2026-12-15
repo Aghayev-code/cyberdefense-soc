@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { compileFilter, subnet } from '../components/networking/netlib'
 import { initialCli, runCli } from '../components/networking/cliEngine'
+import { initialRouter, runRouter } from '../components/networking/routerEngine'
 import { initialState, run } from '../components/networking/terminalEngine'
 import type { NetLesson, NetModuleDetail, NetPacket } from '../lib/types'
 import { makeUser, mockFetch, renderApp } from './utils'
@@ -133,6 +134,55 @@ describe('lab simulators answer every lab task (answer key mirrors the backend)'
     expect(cli(['conf t', 'vlan 50', 'name LAB', 'exit', 'int g0/1', 'switchport trunk allowed vlan add 50', 'end', 'show interfaces trunk']).last).toMatch(/^Gi0\/1\s+10,30,40,50,99$/m)
     expect(cli(['conf t', 'vlan 50', 'name LAB', 'end', 'show vlan brief']).last).toMatch(/^50\s+LAB\s+active$/m)
     expect(cli(['conf t', 'int fa0/17', 'switchport nonegotiate']).text).toMatch(/Conflict/)
+  })
+
+  const r1 = (cmds: string[]) => {
+    let s = initialRouter()
+    const all: string[] = []
+    let last: string[] = []
+    for (const c of cmds) { const [o, n] = runRouter(c, s); s = n; all.push(...o); last = o }
+    return { text: all.join('\n'), last: last.join('\n') }
+  }
+
+  it('R1 CLI shows the routing, OSPF, management, ACL and IPv6 facts the module 16-19 tasks ask for', () => {
+    const rt = r1(['show ip route']).text
+    expect(rt).toMatch(/Gateway of last resort is 198\.51\.100\.1 to network 0\.0\.0\.0/)
+    expect(rt).toMatch(/^O\s+192\.168\.50\.0\/24 \[110\/65\] via 10\.0\.0\.2, 00:14:32, Serial0\/0\/1$/m)
+    expect(rt).toMatch(/^O\s+192\.168\.20\.40\/32 \[110\/2\] via 192\.168\.30\.66/m)
+    expect(rt).toMatch(/^C\s+192\.168\.20\.0\/24 is directly connected, GigabitEthernet0\/1$/m)
+    expect(rt).not.toMatch(/\[200\/0\]/)
+    expect(r1(['show running-config | include ip route']).text).toMatch(/ip route 192\.168\.50\.0 255\.255\.255\.0 10\.0\.0\.6 200/)
+    expect(r1(['show ip route 192.168.20.40']).text).toMatch(/Routing entry for 192\.168\.20\.40\/32[\s\S]*\* 192\.168\.30\.66, via GigabitEthernet0\/0\.30/)
+    expect(r1(['traceroute 192.168.20.40']).text).toMatch(/^\s+1 192\.168\.30\.66 /m)
+    expect(r1(['show ip ospf neighbor']).text).toMatch(/^192\.168\.30\.66\s+1\s+FULL\/DR\s+\S+\s+192\.168\.30\.66\s+GigabitEthernet0\/0\.30$/m)
+    // floating static takes over when the primary link goes down
+    const fl = r1(['conf t', 'int s0/0/1', 'shutdown', 'end', 'show ip route 192.168.50.10']).last
+    expect(fl).toMatch(/Known via "static", distance 200[\s\S]*\* 10\.0\.0\.6/)
+    expect(r1(['conf t', 'int s0/0/1', 'shutdown', 'end', 'ping 192.168.50.10']).last).toMatch(/Success rate is 100 percent/)
+    // the fix: passive-interface on the guest sub-interface drops the rogue neighbour and its /32
+    const fixed = r1(['conf t', 'router ospf 1', 'passive-interface gi0/0.30', 'end', 'show ip route 192.168.20.40'])
+    expect(fixed.text).toMatch(/Nbr 192\.168\.30\.66 .* FULL to DOWN/)
+    expect(fixed.last).toMatch(/Routing entry for 192\.168\.20\.0\/24[\s\S]*directly connected/)
+    expect(r1(['conf t', 'ip route 192.168.60.0 255.255.255.0 10.0.0.2', 'end', 'show ip route static']).last).toMatch(/^S\s+192\.168\.60\.0\/24 \[1\/0\] via 10\.0\.0\.2$/m)
+    expect(r1(['ping 192.168.99.9']).text).toMatch(/\.\.\.\.\.\nSuccess rate is 0 percent/)
+    expect(r1(['conf t', 'no ip route 0.0.0.0 0.0.0.0 198.51.100.1', 'end', 'ping 192.168.99.9']).last).toMatch(/U\.U\.U/)
+    // management and security findings
+    expect(r1(['show running-config | section line vty']).text).toMatch(/transport input telnet ssh/)
+    expect(r1(['show running-config | include username']).text).toMatch(/username cisco privilege 15 password 7/)
+    expect(r1(['show users']).text).toMatch(/vty 1\s+cisco\s+idle\s+\S+ 192\.168\.30\.66/)
+    expect(r1(['show logging']).text).toMatch(/LOGIN_SUCCESS: Login Success \[user: cisco\] \[Source: 192\.168\.30\.66\] \[localport: 23\]/)
+    expect(r1(['show ntp status']).text).toMatch(/Clock is synchronized, stratum 3, reference is 10\.99\.0\.10/)
+    expect(r1(['show snmp community']).text).toMatch(/Community name: public/)
+    expect(r1(['show running-config | include logging host']).text).toMatch(/logging host 10\.99\.0\.50/)
+    expect(r1(['show access-lists']).text).toMatch(/10 deny ip 192\.168\.30\.0 0\.0\.0\.255 192\.168\.10\.0 0\.0\.0\.255 \(1532 matches\)/)
+    const hard = r1(['conf t', 'no username cisco', 'no snmp-server community public', 'line vty 0 4', 'transport input ssh', 'access-class VTY-MGMT in', 'end', 'show running-config | section line vty'])
+    expect(hard.last).toMatch(/access-class VTY-MGMT in[\s\S]*transport input ssh/)
+    expect(r1(['conf t', 'no username cisco', 'end', 'show users']).last).not.toMatch(/cisco/)
+    expect(r1(['show ipv6 interface brief']).text).toMatch(/2001:DB8:ACAD:10::1/)
+    expect(r1(['show ipv6 route']).text).toMatch(/S\s+::\/0 \[1\/0\]\n\s+via 2001:DB8:FFFF::1/)
+    expect(r1(['show ipv6 neighbors']).text).toMatch(/2001:DB8:ACAD:10:21A:2BFF:FE3C:4D25\s+0 001a\.2b3c\.4d25/)
+    expect(r1(['sh ip ro', 'conf t', 'do sh ip int br']).text).not.toMatch(/Invalid/)
+    expect(r1(['ip route 1.1.1.0 255.255.255.0 10.0.0.2']).text).toMatch(/Invalid/)
   })
 
   it('SW1 CLI follows IOS modes, abbreviations and the err-disabled recovery', () => {

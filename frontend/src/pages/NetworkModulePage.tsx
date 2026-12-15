@@ -353,7 +353,7 @@ function Locked({ text, action }: { text: string; action: ReactNode }) {
   )
 }
 
-function Tools({ tools, capture }: { tools: NetTool[]; capture: NetPacket[] }) {
+function Tools({ tools, capture, device }: { tools: NetTool[]; capture: NetPacket[]; device: 'sw1' | 'r1' }) {
   const [tool, setTool] = useState<NetTool | undefined>(tools[0])
   if (!tool) return null
   return (
@@ -361,7 +361,7 @@ function Tools({ tools, capture }: { tools: NetTool[]; capture: NetPacket[] }) {
       {tools.length > 1 && <Segmented label="Lab tool" value={tool as 'terminal'} onChange={setTool} options={tools.map((t) => ({ value: t, label: TOOL_LABEL[t] }))} />}
       {/* every tool stays mounted so terminal history survives switching */}
       <div hidden={tool !== 'terminal'}>{tools.includes('terminal') && <LabTerminal />}</div>
-      <div hidden={tool !== 'cli'}>{tools.includes('cli') && <CiscoCli />}</div>
+      <div hidden={tool !== 'cli'}>{tools.includes('cli') && <CiscoCli device={device} />}</div>
       <div hidden={tool !== 'capture'}>{tools.includes('capture') && <CaptureViewer packets={capture} />}</div>
       <div hidden={tool !== 'subnet'}>{tools.includes('subnet') && <SubnetCalculator />}</div>
       <ToolBus set={setTool} />
@@ -395,7 +395,7 @@ function Lab({ mod, reload, goSoc }: { mod: NetModuleDetail; reload: () => Promi
   return (
     <div className="space-y-4">
       <div className={cn('grid gap-4', tools.length > 0 && 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
-        {tools.length > 0 && <Tools tools={tools} capture={lab.capture} />}
+        {tools.length > 0 && <Tools tools={tools} capture={lab.capture} device={lab.cli === 'r1' ? 'r1' : 'sw1'} />}
         <section className="rounded-lg border border-line bg-surface p-5" aria-labelledby="tasks-title">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="tasks-title" className="text-sm font-semibold">Practical lab</h3>

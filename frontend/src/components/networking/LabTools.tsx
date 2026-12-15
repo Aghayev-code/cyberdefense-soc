@@ -3,6 +3,7 @@ import { cn } from '../../lib/cn'
 import type { NetPacket } from '../../lib/types'
 import { compileFilter, subnet } from './netlib'
 import { initialCli, prompt as cliPrompt, runCli, type CliState } from './cliEngine'
+import { initialRouter, routerPrompt, runRouter, type RouterState } from './routerEngine'
 import { initialState, run, type TermState } from './terminalEngine'
 
 const SYN = <span className="rounded border border-amber-800 bg-amber-950/40 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">Simulyasiya · sintetik lab</span>
@@ -46,19 +47,28 @@ export function LabTerminal({ className }: { className?: string }) {
   )
 }
 
-/** Cisco IOS-style console of the synthetic lab switch SW1. Nothing is sent to a real device. */
-export function CiscoCli({ className }: { className?: string }) {
-  const [lines, setLines] = useState<string[]>(['SW1 console (Cisco IOS simulyasiyası). Əmrlər: ?', ''])
-  const [state, setState] = useState<CliState>(initialCli)
+type Device = 'sw1' | 'r1'
+const DEVICES = {
+  sw1: { title: 'Console — SW1 (Catalyst 2960, 192.168.10.2)', banner: 'SW1 console (Cisco IOS simulyasiyası). Əmrlər: ?', hint: 'məs.: show interfaces status (siyahı: ?)' },
+  r1: { title: 'Console — R1 (ISR 2911, 192.168.10.1 / 10.99.0.1)', banner: 'R1 console (Cisco IOS simulyasiyası). Əmrlər: ?', hint: 'məs.: show ip route (siyahı: ?)' },
+}
+
+/** Cisco IOS-style console of a synthetic lab device (switch SW1 or router R1). Nothing is sent to a real device. */
+export function CiscoCli({ className, device = 'sw1' }: { className?: string; device?: Device }) {
+  const dev = DEVICES[device]
+  const [lines, setLines] = useState<string[]>([dev.banner, ''])
+  const [sw, setSw] = useState<CliState>(initialCli)
+  const [rt, setRt] = useState<RouterState>(initialRouter)
   const [cmd, setCmd] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [hi, setHi] = useState(-1)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { const el = end.current; if (el) el.scrollTop = el.scrollHeight }, [lines])
+  const current = device === 'r1' ? routerPrompt(rt) : cliPrompt(sw)
   const submit = () => {
-    const [out, next] = runCli(cmd, state)
-    setLines((l) => [...l, `${cliPrompt(state)}${cmd}`, ...out])
-    setState(next)
+    let out: string[]
+    if (device === 'r1') { const [o, n] = runRouter(cmd, rt); out = o; setRt(n) } else { const [o, n] = runCli(cmd, sw); out = o; setSw(n) }
+    setLines((l) => [...l, `${current}${cmd}`, ...out])
     if (cmd.trim()) setHistory((h) => [cmd, ...h].slice(0, 30))
     setHi(-1)
     setCmd('')
@@ -66,19 +76,19 @@ export function CiscoCli({ className }: { className?: string }) {
   return (
     <section aria-label="Cisco CLI" className={cn('overflow-hidden rounded-lg border border-line', className)}>
       <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-1.5">
-        <span className="font-mono text-xs text-fg-muted">Console — SW1 (Catalyst 2960, 192.168.10.2)</span>{SYN}
+        <span className="font-mono text-xs text-fg-muted">{dev.title}</span>{SYN}
       </div>
       <div ref={end} className="h-80 overflow-auto bg-[#050b14] px-3 py-2 font-mono text-[12px] leading-relaxed text-sky-100" role="log" aria-live="polite">
         {lines.map((l, i) => <div key={i} className="whitespace-pre break-normal">{l || '\u00a0'}</div>)}
       </div>
       <form className="flex items-center gap-2 border-t border-line bg-[#050b14] px-3 py-2" onSubmit={(e) => { e.preventDefault(); submit() }}>
-        <span className="font-mono text-xs text-sky-300">{cliPrompt(state)}</span>
+        <span className="font-mono text-xs text-sky-300">{current}</span>
         <input aria-label="CLI command" value={cmd} onChange={(e) => setCmd(e.target.value)} spellCheck={false} autoComplete="off"
           onKeyDown={(e) => {
             if (e.key === 'ArrowUp' && history.length) { e.preventDefault(); const n = Math.min(hi + 1, history.length - 1); setHi(n); setCmd(history[n] ?? '') }
             if (e.key === 'ArrowDown') { e.preventDefault(); const n = hi - 1; setHi(n); setCmd(n >= 0 ? history[n] ?? '' : '') }
           }}
-          className="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-sky-50 outline-none placeholder:text-sky-900" placeholder="məs.: show interfaces status (siyahı: ?)" />
+          className="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-sky-50 outline-none placeholder:text-sky-900" placeholder={dev.hint} />
       </form>
     </section>
   )
