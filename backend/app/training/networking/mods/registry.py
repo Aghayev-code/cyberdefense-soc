@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.training.networking import content_a, content_b, content_c
 from app.training.networking.model import Module
-from app.training.networking.mods import m01_foundations, m02_models, m03_physical, m04_switching, m05_ipv4, m06_subnetting, m07_routing, m08_transport
+from app.training.networking.mods import m01_foundations, m02_models, m03_physical, m04_switching, m05_ipv4, m06_subnetting, m07_routing, m08_transport, m09_dhcp, m10_dns
 from app.training.networking.track import Lesson, PTLab, Section, TrackModule, prepare
 
 # (num, key, category, title, title_az, icon, summary) for every slot of the roadmap
@@ -45,7 +45,8 @@ ROADMAP = (
 )
 
 READY = {m.key: m for m in (m01_foundations.MODULE, m02_models.MODULE, m03_physical.MODULE, m04_switching.MODULE,
-                            m05_ipv4.MODULE, m06_subnetting.MODULE, m07_routing.MODULE, m08_transport.MODULE)}
+                            m05_ipv4.MODULE, m06_subnetting.MODULE, m07_routing.MODULE, m08_transport.MODULE,
+                            m09_dhcp.MODULE, m10_dns.MODULE)}
 V1 = {m.key: m for m in content_a.MODULES_A + content_b.MODULES_B + content_c.MODULES_C}
 
 
