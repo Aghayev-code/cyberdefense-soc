@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.common import StrictModel
 
-RoleValue = Literal["junior_analyst", "senior_analyst", "soc_manager", "admin"]
+RoleValue = Literal["trainee_analyst", "junior_analyst", "senior_analyst", "soc_manager", "admin"]
 
 
 class UserCreate(StrictModel):
@@ -15,6 +15,10 @@ class UserCreate(StrictModel):
     full_name: str = Field(min_length=2, max_length=120)
     job_title: str | None = Field(default=None, max_length=120)
     role: RoleValue = "junior_analyst"
+
+
+class RoleChange(StrictModel):
+    role: RoleValue
 
 
 class AdminUser(BaseModel):

@@ -89,7 +89,7 @@ export function LoginPage() {
         </form>
         {signupOpen && (
           <p className="mt-4 text-center text-sm text-fg-muted">
-            Have an invite code?{' '}
+            New here?{' '}
             <Link to="/signup" className="font-medium text-accent hover:underline">Create an account</Link>
           </p>
         )}

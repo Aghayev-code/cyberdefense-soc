@@ -35,6 +35,7 @@ class AuditAction:
     USER_UNLOCK = "user.unlock"
     USER_DEACTIVATE = "user.deactivate"
     USER_ACTIVATE = "user.activate"
+    USER_ROLE_CHANGE = "user.role_change"
 
 
 def client_ip(request: Request | None) -> str | None:

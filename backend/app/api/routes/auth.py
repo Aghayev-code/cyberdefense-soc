@@ -1,5 +1,3 @@
-import hmac
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
@@ -86,14 +84,9 @@ def login(
     return current_user_payload(result.user)
 
 
-def _signup_code(settings: Settings) -> str | None:
-    code = (settings.signup_invite_code or "").strip()
-    return code if len(code) >= 8 else None
-
-
 @router.get("/signup", response_model=SignupConfig)
 def signup_config(settings: Settings = Depends(get_settings)):
-    return SignupConfig(enabled=_signup_code(settings) is not None)
+    return SignupConfig(enabled=settings.signup_enabled)
 
 
 @router.post("/signup", response_model=CurrentUser, status_code=201)
@@ -104,19 +97,13 @@ def signup(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ):
-    code = _signup_code(settings)
-    if code is None:
-        raise api_error(status.HTTP_403_FORBIDDEN, "signup_disabled", "Sign-up is not open. Ask the administrator for an account.")
+    if not settings.signup_enabled:
+        raise api_error(status.HTTP_403_FORBIDDEN, "signup_disabled", "Sign-up is closed. Ask the administrator for an account.")
     username = body.username.lower()
     ip_key = audit.client_ip(request) or "unknown"
     if wait := SIGNUP_ATTEMPTS_PER_IP.retry_after(ip_key):
         raise _too_many(db, request, wait, scope="signup_ip", username=username[:64])
     SIGNUP_ATTEMPTS_PER_IP.hit(ip_key)
-    if not hmac.compare_digest(body.invite_code.strip().encode(), code.encode()):
-        audit.record(db, action=AuditAction.SIGNUP, outcome="failure", request=request, actor_username=username[:64],
-                     details={"reason": "invalid_invite_code"})
-        db.commit()
-        raise api_error(status.HTTP_403_FORBIDDEN, "invalid_invite_code", "The invite code is not valid.")
     email = body.email.lower()
     check_new_account(db, username, email)
     if errors := password_policy_errors(body.password, username=username):
@@ -126,7 +113,8 @@ def signup(
         username=username,
         email=email,
         full_name=body.full_name,
-        role=Role.JUNIOR_ANALYST.value,
+        role=Role.TRAINEE_ANALYST.value,
+        job_title="Junior SOC Analyst",
         password_hash=hash_password(body.password),
         must_change_password=False,
         password_changed_at=utcnow(),

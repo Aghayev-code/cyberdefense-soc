@@ -13,11 +13,21 @@ import { formatDateTime } from '../lib/format'
 import type { AdminUser, TemporaryPasswordResult, UserRole } from '../lib/types'
 
 const ROLES: { value: UserRole; label: string }[] = [
+  { value: 'trainee_analyst', label: 'Trainee (self sign-up, no log upload)' },
   { value: 'junior_analyst', label: 'Junior SOC Analyst (Tier 1)' },
   { value: 'senior_analyst', label: 'Senior SOC Analyst (Tier 2)' },
   { value: 'soc_manager', label: 'SOC Manager' },
   { value: 'admin', label: 'Platform Administrator' },
 ]
+
+// Short labels for the per-row role selector, where long labels are cut off.
+const ROLE_SHORT: Record<UserRole, string> = {
+  trainee_analyst: 'Trainee',
+  junior_analyst: 'Junior (Tier 1)',
+  senior_analyst: 'Senior (Tier 2)',
+  soc_manager: 'SOC Manager',
+  admin: 'Administrator',
+}
 
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,63}$/
 const EMPTY_FORM = { username: '', email: '', full_name: '', job_title: '', role: 'junior_analyst' as UserRole }
@@ -132,8 +142,19 @@ export function UsersPage() {
                       <div className="font-mono text-xs text-fg-muted">{u.username} · {u.email}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <div>{u.role_label}</div>
-                      <div className="text-xs text-fg-subtle">{u.job_title}</div>
+                      {u.is_you ? (
+                        <div>{u.role_label}</div>
+                      ) : (
+                        <Select aria-label={`Role of ${u.username}`} className="h-8 min-w-44 text-xs" value={u.role}
+                          disabled={!!busy}
+                          onChange={(e) => {
+                            const role = e.target.value as UserRole
+                            void run(u.public_id, async () => replace(await api.setUserRole(u.public_id, role)))
+                          }}>
+                          {ROLES.map((r) => <option key={r.value} value={r.value}>{ROLE_SHORT[r.value]}</option>)}
+                        </Select>
+                      )}
+                      <div className="mt-1 text-xs text-fg-subtle">{u.job_title}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1 [&>span]:whitespace-nowrap">

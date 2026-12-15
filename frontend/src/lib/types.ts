@@ -1284,7 +1284,7 @@ export interface NetSocResult extends NetTaskResult {
   key_points: string[]
 }
 
-export type UserRole = 'junior_analyst' | 'senior_analyst' | 'soc_manager' | 'admin'
+export type UserRole = 'trainee_analyst' | 'junior_analyst' | 'senior_analyst' | 'soc_manager' | 'admin'
 
 export interface AdminUser {
   public_id: string
@@ -1321,7 +1321,6 @@ export interface TemporaryPasswordResult {
 }
 
 export interface SignupInput {
-  invite_code: string
   username: string
   email: string
   full_name: string

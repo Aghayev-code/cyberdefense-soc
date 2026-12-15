@@ -17,7 +17,6 @@ class ChangePasswordRequest(StrictModel):
 
 
 class SignupRequest(StrictModel):
-    invite_code: str = Field(min_length=1, max_length=128)
     username: str = Field(min_length=3, max_length=64)
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     full_name: str = Field(min_length=2, max_length=120)

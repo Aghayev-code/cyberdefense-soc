@@ -7,6 +7,8 @@ from enum import StrEnum
 
 
 class Role(StrEnum):
+    # Self-registered through open sign-up: junior analyst work without log upload.
+    TRAINEE_ANALYST = "trainee_analyst"
     JUNIOR_ANALYST = "junior_analyst"
     SENIOR_ANALYST = "senior_analyst"
     SOC_MANAGER = "soc_manager"
@@ -14,6 +16,7 @@ class Role(StrEnum):
 
 
 ROLE_LABELS: dict[Role, str] = {
+    Role.TRAINEE_ANALYST: "Junior SOC Analyst (Self-registered)",
     Role.JUNIOR_ANALYST: "Junior SOC Analyst (Tier 1)",
     Role.SENIOR_ANALYST: "Senior SOC Analyst (Tier 2)",
     Role.SOC_MANAGER: "SOC Manager",
@@ -58,6 +61,9 @@ _JUNIOR = {
     Permission.SHIFTS_HANDOVER,
     Permission.TRAINING_ACCESS,
 }
+# Open sign-up accounts: everything a junior does except uploading or generating logs, so strangers
+# cannot fill the shared database. An administrator can promote them on the Users page.
+_TRAINEE = _JUNIOR - {Permission.LOGS_INGEST}
 _SENIOR = _JUNIOR | {
     Permission.ALERTS_ASSIGN,
     Permission.SLA_MANAGE,
@@ -69,6 +75,7 @@ _SENIOR = _JUNIOR | {
 _MANAGER = _SENIOR | {Permission.AUDIT_READ, Permission.LOGS_PURGE}
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+    Role.TRAINEE_ANALYST: frozenset(_TRAINEE),
     Role.JUNIOR_ANALYST: frozenset(_JUNIOR),
     Role.SENIOR_ANALYST: frozenset(_SENIOR),
     Role.SOC_MANAGER: frozenset(_MANAGER),

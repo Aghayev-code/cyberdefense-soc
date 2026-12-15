@@ -2,6 +2,7 @@ import type {
   AdminUser,
   NewUserInput,
   SignupInput,
+  UserRole,
   TemporaryPasswordResult,
   AuditEntry,
   BatchDetail,
@@ -172,6 +173,8 @@ export const api = {
   resetUserPassword: (id: string) =>
     request<TemporaryPasswordResult>(`/users/${encodeURIComponent(id)}/reset-password`, { method: 'POST' }),
   unlockUser: (id: string) => request<AdminUser>(`/users/${encodeURIComponent(id)}/unlock`, { method: 'POST' }),
+  setUserRole: (id: string, role: UserRole) =>
+    request<AdminUser>(`/users/${encodeURIComponent(id)}/role`, { method: 'POST', body: { role } }),
   setUserActive: (id: string, active: boolean) =>
     request<AdminUser>(`/users/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }),
 

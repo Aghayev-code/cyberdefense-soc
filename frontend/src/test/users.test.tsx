@@ -78,6 +78,7 @@ describe('Users administration page', () => {
     const fetchMock = mockFetch((url) => {
       if (url.endsWith('/auth/me')) return { status: 200, body: ADMIN }
       if (url.endsWith('/organization')) return { status: 200, body: ORG }
+      if (url.endsWith('/users/USR-T/role')) return { status: 200, body: { ...other, locked: false, role: 'senior_analyst', role_label: 'Senior SOC Analyst (Tier 2)' } }
       if (url.endsWith('/users/USR-T/unlock')) return { status: 200, body: { ...other, locked: false } }
       if (url.endsWith('/users/USR-T/reset-password'))
         return { status: 200, body: { user: { ...other, locked: false, must_change_password: true }, temporary_password: 'Tmp-zzzzzzzzzzzz-9a' } }
@@ -88,6 +89,10 @@ describe('Users administration page', () => {
     const u = userEvent.setup()
     await u.click(await screen.findByRole('button', { name: /unlock/i }))
     await waitFor(() => expect(screen.queryByText('Locked')).toBeNull())
+
+    await u.selectOptions(screen.getByLabelText('Role of t.user'), 'senior_analyst')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/users/USR-T/role')
+      && JSON.parse(String(init?.body)).role === 'senior_analyst')).toBe(true))
 
     await u.click(screen.getByRole('button', { name: /reset password/i }))
     const confirm = await screen.findByRole('dialog', { name: 'Reset password' })

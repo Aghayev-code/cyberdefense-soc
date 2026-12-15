@@ -15,7 +15,7 @@ from app.core.security import generate_temporary_password, hash_password
 from app.core.time import utcnow
 from app.db.session import get_db
 from app.models import User, UserSession
-from app.schemas.users import AdminUser, TemporaryPasswordResponse, UserCreate
+from app.schemas.users import AdminUser, RoleChange, TemporaryPasswordResponse, UserCreate
 from app.services import audit
 from app.services.audit import AuditAction
 from app.services.auth import revoke_other_sessions
@@ -24,6 +24,7 @@ from app.services.accounts import check_new_account, mentor_for_juniors
 router = APIRouter(prefix="/users", tags=["users"])
 
 DEFAULT_TITLES = {
+    Role.TRAINEE_ANALYST: "Junior SOC Analyst",
     Role.JUNIOR_ANALYST: "Junior SOC Analyst",
     Role.SENIOR_ANALYST: "Senior SOC Analyst",
     Role.SOC_MANAGER: "SOC Manager",
@@ -102,7 +103,7 @@ def create_user(body: UserCreate, request: Request, me: User = Depends(admin_onl
     email = body.email.lower()
     check_new_account(db, username, email)
     role = Role(body.role)
-    mentor = mentor_for_juniors(db) if role is Role.JUNIOR_ANALYST else None
+    mentor = mentor_for_juniors(db) if role in (Role.TRAINEE_ANALYST, Role.JUNIOR_ANALYST) else None
     temporary = generate_temporary_password()
     user = User(
         username=username,
@@ -171,4 +172,25 @@ def activate(public_id: str, request: Request, me: User = Depends(admin_only), d
     audit.record(db, action=AuditAction.USER_ACTIVATE, outcome="success", request=request, actor=me,
                  target_type="user", target_id=user.public_id, details={"username": user.username})
     db.commit()
+    return _one(db, user, me)
+
+
+@router.post("/{public_id}/role", response_model=AdminUser)
+def change_role(public_id: str, body: RoleChange, request: Request, me: User = Depends(admin_only),
+                db: Session = Depends(get_db)):
+    user = _target(db, public_id)
+    _not_self(user, me, "change the role of")
+    new = Role(body.role)
+    old = user.role
+    if old != new.value:
+        user.role = new.value
+        if user.job_title in DEFAULT_TITLES.values():  # keep custom titles, refresh default ones
+            user.job_title = DEFAULT_TITLES[new]
+        if new in (Role.TRAINEE_ANALYST, Role.JUNIOR_ANALYST) and user.mentor_id is None:
+            mentor = mentor_for_juniors(db)
+            user.mentor_id = mentor.id if mentor else None
+        audit.record(db, action=AuditAction.USER_ROLE_CHANGE, outcome="success", request=request, actor=me,
+                     target_type="user", target_id=user.public_id,
+                     details={"username": user.username, "from": old, "to": new.value})
+        db.commit()
     return _one(db, user, me)

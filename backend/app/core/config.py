@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     bootstrap_lead_password: str | None = None
     # Optional first administrator (`admin`), who manages accounts on the Users page.
     bootstrap_admin_password: str | None = None
-    # Self-service sign-up on the login page. Disabled unless this invite code is set (8+ characters);
-    # only people given the code can register, always as Junior SOC Analysts.
-    signup_invite_code: str | None = None
+    # Open self-service sign-up on the login page. New accounts get the trainee analyst role (no log
+    # upload). Set SIGNUP_ENABLED=false to close it.
+    signup_enabled: bool = True
 
     demo_initial_password: str | None = None
     demo_lead_initial_password: str | None = None

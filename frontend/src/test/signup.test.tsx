@@ -5,7 +5,7 @@ import { makeUser, mockFetch, ORG, renderApp } from './utils'
 
 const anon = { status: 401, body: { detail: { code: 'not_authenticated', message: 'Authentication required.' } } }
 
-describe('invite-code sign-up', () => {
+describe('open sign-up', () => {
   it('hides the sign-up link when sign-up is closed', async () => {
     mockFetch((url) => (url.endsWith('/auth/signup') ? { status: 200, body: { enabled: false } } : anon))
     renderApp('/login')
@@ -14,7 +14,7 @@ describe('invite-code sign-up', () => {
     expect(screen.queryByRole('link', { name: /create an account/i })).toBeNull()
   })
 
-  it('creates an account with the invite code and starts onboarding', async () => {
+  it('creates an account and starts onboarding', async () => {
     let signedUp = false
     const fetchMock = mockFetch((url, init) => {
       if (url.endsWith('/auth/signup') && init?.method === 'POST') {
@@ -34,7 +34,6 @@ describe('invite-code sign-up', () => {
     await u.click(await screen.findByRole('link', { name: /create an account/i }))
     await screen.findByRole('heading', { name: /create your analyst account/i })
     const submit = screen.getByRole('button', { name: 'Create account' })
-    await u.type(screen.getByLabelText('Invite code'), 'Lab-Invite-2026')
     await u.type(screen.getByLabelText('Full name'), 'Samir Mammadli')
     await u.type(screen.getByLabelText('Username'), 'S.Mammadli')
     await u.type(screen.getByLabelText('Email'), 's.mammadli@lab.test')
@@ -47,26 +46,25 @@ describe('invite-code sign-up', () => {
     await u.click(submit)
     expect(await screen.findByRole('heading', { name: /welcome to cyberdefense security/i, level: 1 })).toBeInTheDocument()
     const post = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/auth/signup') && init?.method === 'POST')!
-    expect(JSON.parse(String(post[1]!.body))).toEqual({ invite_code: 'Lab-Invite-2026', username: 's.mammadli',
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ username: 's.mammadli',
       email: 's.mammadli@lab.test', full_name: 'Samir Mammadli', password: 'Blue-Shield#2026' })
   })
 
-  it('shows the server message for a wrong invite code', async () => {
+  it('shows the server message when the username is taken', async () => {
     mockFetch((url, init) => {
       if (url.endsWith('/auth/signup') && init?.method === 'POST')
-        return { status: 403, body: { detail: { code: 'invalid_invite_code', message: 'The invite code is not valid.' } } }
+        return { status: 409, body: { detail: { code: 'username_taken', message: 'That username is already in use.' } } }
       if (url.endsWith('/auth/signup')) return { status: 200, body: { enabled: true } }
       return anon
     })
     renderApp('/signup')
     const u = userEvent.setup()
-    await u.type(await screen.findByLabelText('Invite code'), 'nope-nope')
-    await u.type(screen.getByLabelText('Full name'), 'Samir Mammadli')
+    await u.type(await screen.findByLabelText('Full name'), 'Samir Mammadli')
     await u.type(screen.getByLabelText('Username'), 's.mammadli')
     await u.type(screen.getByLabelText('Email'), 's@lab.test')
     await u.type(screen.getByLabelText('Password'), 'Blue-Shield#2026')
     await u.type(screen.getByLabelText('Confirm password'), 'Blue-Shield#2026')
     await u.click(screen.getByRole('button', { name: 'Create account' }))
-    await waitFor(() => expect(screen.getByText('The invite code is not valid.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('That username is already in use.')).toBeInTheDocument())
   })
 })

@@ -16,7 +16,7 @@ from tests.conftest import CLIENT_HEADERS, NEW_PASSWORD, login, make_user, uploa
 from tests.test_phase6 import _other_junior
 
 PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
-          # Invite-code sign-up: disabled unless SIGNUP_INVITE_CODE is set; see tests/test_signup.py.
+          # Open sign-up (SIGNUP_ENABLED); see tests/test_signup.py.
           ("GET", "/api/auth/signup"), ("POST", "/api/auth/signup")}
 
 

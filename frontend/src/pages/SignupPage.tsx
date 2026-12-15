@@ -17,7 +17,7 @@ export function SignupPage() {
   const { refresh } = useAuth()
   const navigate = useNavigate()
   const [enabled, setEnabled] = useState<boolean | null>(null)
-  const [form, setForm] = useState({ invite_code: '', full_name: '', username: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({ full_name: '', username: '', email: '', password: '', confirm: '' })
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -36,7 +36,7 @@ export function SignupPage() {
     ? '3-64 characters: lower-case letters, digits, dot, dash or underscore.'
     : null
   const mismatch = form.confirm.length > 0 && form.confirm !== form.password
-  const ready = !!form.invite_code.trim() && form.full_name.trim().length >= 2 && !!username && !usernameError &&
+  const ready = form.full_name.trim().length >= 2 && !!username && !usernameError &&
     !!form.email.trim() && passwordMeetsPolicy(form.password, username) && form.password === form.confirm
 
   async function onSubmit(e: FormEvent) {
@@ -46,7 +46,6 @@ export function SignupPage() {
     setError(null)
     try {
       await api.signup({
-        invite_code: form.invite_code.trim(),
         username,
         email: form.email.trim(),
         full_name: form.full_name.trim(),
@@ -70,7 +69,7 @@ export function SignupPage() {
           </div>
           <h1 className="text-lg font-semibold">Create your analyst account</h1>
           <p className="mt-1 text-sm text-fg-muted">
-            You need the invite code from the platform administrator. New accounts join as Junior SOC Analysts.
+            Join the training SOC as a Junior SOC Analyst. All data here is synthetic lab data.
           </p>
         </div>
 
@@ -83,9 +82,6 @@ export function SignupPage() {
         ) : (
           <form onSubmit={onSubmit} className="space-y-4" noValidate>
             {error && <Callout tone="error">{error}</Callout>}
-            <Field label="Invite code" htmlFor="su-code">
-              <Input id="su-code" autoComplete="off" spellCheck={false} maxLength={128} value={form.invite_code} onChange={set('invite_code')} />
-            </Field>
             <Field label="Full name" htmlFor="su-name">
               <Input id="su-name" autoComplete="name" maxLength={120} value={form.full_name} onChange={set('full_name')} />
             </Field>
