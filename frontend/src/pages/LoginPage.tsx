@@ -1,12 +1,12 @@
 import { Lock } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { Button } from '../components/ui/Button'
 import { Callout } from '../components/ui/Callout'
 import { Field, Input } from '../components/ui/Field'
-import { ApiError } from '../lib/api'
+import { ApiError, api } from '../lib/api'
 
 export function LoginPage() {
   const { login, notice } = useAuth()
@@ -15,6 +15,16 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [signupOpen, setSignupOpen] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    api.signupConfig().then(
+      (c) => { if (!cancelled) setSignupOpen(c.enabled) },
+      () => {},
+    )
+    return () => { cancelled = true }
+  }, [])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -77,6 +87,12 @@ export function LoginPage() {
             Sign in
           </Button>
         </form>
+        {signupOpen && (
+          <p className="mt-4 text-center text-sm text-fg-muted">
+            Have an invite code?{' '}
+            <Link to="/signup" className="font-medium text-accent hover:underline">Create an account</Link>
+          </p>
+        )}
         <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-fg-subtle">
           Accounts are locked temporarily after repeated failed attempts. First-time users must replace their
           temporary password before accessing the console.

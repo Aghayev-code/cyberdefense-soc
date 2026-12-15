@@ -5,8 +5,6 @@ never written to logs or audit records. Every change requires the user to set a 
 the next sign-in.
 """
 
-import re
-
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -21,11 +19,10 @@ from app.schemas.users import AdminUser, TemporaryPasswordResponse, UserCreate
 from app.services import audit
 from app.services.audit import AuditAction
 from app.services.auth import revoke_other_sessions
-from app.services.organization import MENTOR_USERNAME
+from app.services.accounts import check_new_account, mentor_for_juniors
 
 router = APIRouter(prefix="/users", tags=["users"])
 
-USERNAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 DEFAULT_TITLES = {
     Role.JUNIOR_ANALYST: "Junior SOC Analyst",
     Role.SENIOR_ANALYST: "Senior SOC Analyst",
@@ -103,15 +100,9 @@ def list_users(me: User = Depends(admin_only), db: Session = Depends(get_db)):
 def create_user(body: UserCreate, request: Request, me: User = Depends(admin_only), db: Session = Depends(get_db)):
     username = body.username.lower()
     email = body.email.lower()
-    if not USERNAME_RE.match(username) or username == MENTOR_USERNAME:
-        raise api_error(422, "invalid_username",
-                        "Username must be 3-64 characters: lower-case letters, digits, dot, dash or underscore.")
-    if db.scalar(select(User.id).where(User.username == username)):
-        raise api_error(409, "username_taken", "That username is already in use.")
-    if db.scalar(select(User.id).where(func.lower(User.email) == email)):
-        raise api_error(409, "email_taken", "That email address is already in use.")
+    check_new_account(db, username, email)
     role = Role(body.role)
-    mentor = db.scalar(select(User).where(User.username == MENTOR_USERNAME)) if role is Role.JUNIOR_ANALYST else None
+    mentor = mentor_for_juniors(db) if role is Role.JUNIOR_ANALYST else None
     temporary = generate_temporary_password()
     user = User(
         username=username,

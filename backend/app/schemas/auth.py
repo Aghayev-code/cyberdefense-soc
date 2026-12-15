@@ -16,6 +16,19 @@ class ChangePasswordRequest(StrictModel):
     new_password: str = Field(min_length=1, max_length=128)
 
 
+class SignupRequest(StrictModel):
+    invite_code: str = Field(min_length=1, max_length=128)
+    username: str = Field(min_length=3, max_length=64)
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    full_name: str = Field(min_length=2, max_length=120)
+    # Policy is enforced in the endpoint (needs the username); length bound here.
+    password: str = Field(min_length=1, max_length=128)
+
+
+class SignupConfig(StrictModel):
+    enabled: bool
+
+
 class MentorSummary(ORMModel):
     public_id: str
     full_name: str

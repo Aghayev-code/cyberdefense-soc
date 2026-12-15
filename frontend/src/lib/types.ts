@@ -1319,3 +1319,11 @@ export interface TemporaryPasswordResult {
   user: AdminUser
   temporary_password: string
 }
+
+export interface SignupInput {
+  invite_code: string
+  username: string
+  email: string
+  full_name: string
+  password: string
+}

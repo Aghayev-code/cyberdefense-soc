@@ -1,6 +1,7 @@
 import type {
   AdminUser,
   NewUserInput,
+  SignupInput,
   TemporaryPasswordResult,
   AuditEntry,
   BatchDetail,
@@ -147,6 +148,8 @@ export const api = {
   login: (username: string, password: string) =>
     request<CurrentUser>('/auth/login', { method: 'POST', body: { username, password } }),
   logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
+  signupConfig: () => request<{ enabled: boolean }>('/auth/signup'),
+  signup: (body: SignupInput) => request<CurrentUser>('/auth/signup', { method: 'POST', body }),
   me: () => request<CurrentUser>('/auth/me'),
   changePassword: (current_password: string, new_password: string) =>
     request<CurrentUser>('/auth/change-password', { method: 'POST', body: { current_password, new_password } }),

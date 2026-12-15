@@ -14,6 +14,7 @@ class AuditAction:
     LOGIN_LOCKOUT = "auth.account_locked"
     RATE_LIMITED = "auth.rate_limited"
     LOGOUT = "auth.logout"
+    SIGNUP = "auth.signup"
     PASSWORD_CHANGE = "auth.password_change"
     SESSIONS_REVOKED = "auth.sessions_revoked"
     PROFILE_UPDATE = "profile.update"

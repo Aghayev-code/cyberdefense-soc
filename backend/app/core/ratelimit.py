@@ -49,7 +49,11 @@ LOGIN_FAILURES_PER_IP = SlidingWindowLimiter(limit=10, window_seconds=5 * 60)
 # Wrong "current password" answers per user on the password-change endpoint.
 PASSWORD_CHANGE_FAILURES = SlidingWindowLimiter(limit=5, window_seconds=15 * 60)
 
+# Every sign-up attempt per client IP (successful or not): limits invite-code guessing and mass sign-up.
+SIGNUP_ATTEMPTS_PER_IP = SlidingWindowLimiter(limit=10, window_seconds=60 * 60)
+
 
 def reset_all() -> None:
     LOGIN_FAILURES_PER_IP.reset()
     PASSWORD_CHANGE_FAILURES.reset()
+    SIGNUP_ATTEMPTS_PER_IP.reset()

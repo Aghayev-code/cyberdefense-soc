@@ -1,14 +1,27 @@
+import hmac
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import api_error, get_current_session, get_current_user
 from app.api.serializers import current_user_payload
 from app.core.config import Settings, get_settings
-from app.core.ratelimit import LOGIN_FAILURES_PER_IP, PASSWORD_CHANGE_FAILURES
-from app.core.security import password_policy_errors, verify_password
+from app.core.permissions import Role
+from app.core.ratelimit import LOGIN_FAILURES_PER_IP, PASSWORD_CHANGE_FAILURES, SIGNUP_ATTEMPTS_PER_IP
+from app.core.security import hash_password, password_policy_errors, verify_password
+from app.core.time import utcnow
 from app.db.session import get_db
 from app.models import User, UserSession
-from app.schemas.auth import ChangePasswordRequest, CurrentUser, LoginRequest, MessageResponse, SessionInfo
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    CurrentUser,
+    LoginRequest,
+    MessageResponse,
+    SessionInfo,
+    SignupConfig,
+    SignupRequest,
+)
+from app.services.accounts import check_new_account, mentor_for_juniors
 from app.services import audit, auth
 from app.services.audit import AuditAction
 
@@ -71,6 +84,63 @@ def login(
         raise api_error(status.HTTP_401_UNAUTHORIZED, "invalid_credentials", GENERIC_LOGIN_ERROR)
     _set_session_cookie(response, settings, result.token)
     return current_user_payload(result.user)
+
+
+def _signup_code(settings: Settings) -> str | None:
+    code = (settings.signup_invite_code or "").strip()
+    return code if len(code) >= 8 else None
+
+
+@router.get("/signup", response_model=SignupConfig)
+def signup_config(settings: Settings = Depends(get_settings)):
+    return SignupConfig(enabled=_signup_code(settings) is not None)
+
+
+@router.post("/signup", response_model=CurrentUser, status_code=201)
+def signup(
+    body: SignupRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    code = _signup_code(settings)
+    if code is None:
+        raise api_error(status.HTTP_403_FORBIDDEN, "signup_disabled", "Sign-up is not open. Ask the administrator for an account.")
+    username = body.username.lower()
+    ip_key = audit.client_ip(request) or "unknown"
+    if wait := SIGNUP_ATTEMPTS_PER_IP.retry_after(ip_key):
+        raise _too_many(db, request, wait, scope="signup_ip", username=username[:64])
+    SIGNUP_ATTEMPTS_PER_IP.hit(ip_key)
+    if not hmac.compare_digest(body.invite_code.strip().encode(), code.encode()):
+        audit.record(db, action=AuditAction.SIGNUP, outcome="failure", request=request, actor_username=username[:64],
+                     details={"reason": "invalid_invite_code"})
+        db.commit()
+        raise api_error(status.HTTP_403_FORBIDDEN, "invalid_invite_code", "The invite code is not valid.")
+    email = body.email.lower()
+    check_new_account(db, username, email)
+    if errors := password_policy_errors(body.password, username=username):
+        raise api_error(422, "weak_password", " ".join(errors))
+    mentor = mentor_for_juniors(db)
+    user = User(
+        username=username,
+        email=email,
+        full_name=body.full_name,
+        role=Role.JUNIOR_ANALYST.value,
+        password_hash=hash_password(body.password),
+        must_change_password=False,
+        password_changed_at=utcnow(),
+        mentor_id=mentor.id if mentor else None,
+    )
+    db.add(user)
+    db.flush()
+    token, _ = auth._create_session(db, settings, user, request)
+    user.last_login_at = utcnow()
+    audit.record(db, action=AuditAction.SIGNUP, outcome="success", request=request, actor=user,
+                 target_type="user", target_id=user.public_id, details={"username": username})
+    db.commit()
+    _set_session_cookie(response, settings, token)
+    return current_user_payload(user)
 
 
 @router.post("/logout", response_model=MessageResponse)

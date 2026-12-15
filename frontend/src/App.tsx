@@ -14,6 +14,7 @@ import { InvestigationsPage } from './pages/InvestigationsPage'
 import { InvestigationWorkspacePage } from './pages/InvestigationWorkspacePage'
 import { LogExplorerPage } from './pages/LogExplorerPage'
 import { LoginPage } from './pages/LoginPage'
+import { SignupPage } from './pages/SignupPage'
 import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OnboardingPage } from './pages/OnboardingPage'
@@ -46,6 +47,14 @@ export default function App() {
         element={
           <PublicOnly>
             <LoginPage />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnly>
+            <SignupPage />
           </PublicOnly>
         }
       />

@@ -35,3 +35,7 @@ services:
       # be changed at first sign-in. Existing accounts are never modified by the bootstrap.
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
+      # Optional invite code for self-service sign-up on the login page (8+ characters). Unset = closed.
+      # Anyone with the code can register as a Junior SOC Analyst; change it to stop further sign-ups.
+      - key: SIGNUP_INVITE_CODE
+        sync: false
