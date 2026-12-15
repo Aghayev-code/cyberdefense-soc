@@ -9,12 +9,13 @@ import { cn } from '../../lib/cn'
 export function GuidePanel() {
   const { enabled } = useGuide()
   const { pathname } = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
+  // On phones the explanation would fill the whole first screen: start folded there, open on tap.
+  const [collapsed, setCollapsed] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches)
   const guide = guideFor(pathname)
   if (!enabled || !guide) return null
 
   return (
-    <div className="mx-auto max-w-[1500px] px-6 pt-6">
+    <div className="mx-auto max-w-[1500px] px-4 pt-4 sm:px-6 sm:pt-6">
       <aside lang="az" aria-label="Bələdçi" className="rounded-lg border border-indigo-900/60 bg-indigo-950/20">
         <button
           type="button"

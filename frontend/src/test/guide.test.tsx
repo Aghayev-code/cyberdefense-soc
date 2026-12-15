@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Panel } from '../components/investigation/shared'
 import { MODULES } from '../config/navigation'
 import { PANEL_GUIDES, guideFor } from '../content/guide'
@@ -32,6 +32,20 @@ describe('beginner guide (Bələdçi)', () => {
     renderApp('/alerts')
     expect(await screen.findByRole('button', { name: 'Bələdçi' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.queryByRole('complementary', { name: 'Bələdçi' })).not.toBeInTheDocument()
+  })
+
+  it('starts folded on a phone so the page itself stays on the first screen', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }))
+    try {
+      const user = userEvent.setup()
+      renderApp('/alerts')
+      const guide = await screen.findByRole('complementary', { name: 'Bələdçi' })
+      expect(guide).not.toHaveTextContent('Nə etməli?')
+      await user.click(within(guide).getByRole('button', { expanded: false }))
+      expect(guide).toHaveTextContent('Nə etməli?')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('has an explanation for every console module and for nested pages', () => {

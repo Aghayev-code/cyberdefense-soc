@@ -9,6 +9,7 @@ import { Field, Input, Select } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { Spinner } from '../components/ui/Spinner'
 import { ApiError, api } from '../lib/api'
+import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
 import type { AdminUser, TemporaryPasswordResult, UserRole } from '../lib/types'
 
@@ -121,8 +122,8 @@ export function UsersPage() {
           <div className="flex justify-center py-10"><Spinner /></div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line text-[11px] uppercase tracking-wider text-fg-subtle">
+            <table className="w-full text-left text-sm max-md:block">
+              <thead className="max-md:hidden border-b border-line text-[11px] uppercase tracking-wider text-fg-subtle">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">User</th>
                   <th className="px-4 py-2.5 font-medium">Role</th>
@@ -132,17 +133,17 @@ export function UsersPage() {
                   <th className="px-4 py-2.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-line max-md:block">
                 {users?.map((u) => (
-                  <tr key={u.public_id} className={u.is_active ? '' : 'opacity-60'}>
-                    <td className="px-4 py-3">
+                  <tr key={u.public_id} className={cn('max-md:block max-md:py-2', !u.is_active && 'opacity-60')}>
+                    <td data-label="User" className="max-md:block max-md:py-1.5 px-4 py-3">
                       <div className="font-medium">
                         {u.full_name} {u.is_you && <Badge tone="accent" className="ml-1">You</Badge>}
                         {u.is_owner && <Badge tone="warning" className="ml-1">Owner</Badge>}
                       </div>
                       <div className="font-mono text-xs text-fg-muted">{u.username} · {u.email}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Role" className="max-md:block max-md:py-1.5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10px] max-md:before:uppercase max-md:before:tracking-wider max-md:before:text-fg-subtle max-md:before:content-[attr(data-label)] px-4 py-3">
                       {u.is_you || u.is_owner ? (
                         <div>{u.role_label}</div>
                       ) : (
@@ -159,7 +160,7 @@ export function UsersPage() {
                         {u.job_title} · {u.workspace === 'team' ? 'Team workspace' : 'Personal workspace'}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Status" className="max-md:block max-md:py-1.5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10px] max-md:before:uppercase max-md:before:tracking-wider max-md:before:text-fg-subtle max-md:before:content-[attr(data-label)] px-4 py-3">
                       <div className="flex flex-wrap gap-1 [&>span]:whitespace-nowrap">
                         {!u.is_active && <Badge tone="danger">Deactivated</Badge>}
                         {u.locked && <Badge tone="danger">Locked</Badge>}
@@ -171,12 +172,12 @@ export function UsersPage() {
                         <div className="mt-1 text-xs text-fg-subtle">{u.failed_login_attempts} failed sign-in attempt(s)</div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-fg-muted">
+                    <td data-label="Last sign-in" className="max-md:block max-md:py-1.5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10px] max-md:before:uppercase max-md:before:tracking-wider max-md:before:text-fg-subtle max-md:before:content-[attr(data-label)] px-4 py-3 text-xs text-fg-muted">
                       {u.last_login_at ? formatDateTime(u.last_login_at, me.timezone) : 'Never'}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs">{u.active_sessions}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1.5">
+                    <td data-label="Sessions" className="max-md:block max-md:py-1.5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-[10px] max-md:before:uppercase max-md:before:tracking-wider max-md:before:text-fg-subtle max-md:before:content-[attr(data-label)] px-4 py-3 font-mono text-xs">{u.active_sessions}</td>
+                    <td data-label="Actions" className="max-md:block max-md:py-1.5 px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-1.5 max-md:justify-start">
                         {busy === u.public_id && <Spinner />}
                         {u.locked && (
                           <Button size="sm" variant="secondary" disabled={!!busy}
