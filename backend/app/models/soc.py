@@ -441,6 +441,43 @@ class WrittenAnswer(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
+class TrackReport(Base):
+    """A capstone incident report of a learning track (ten sections). Learning history of one analyst, so it is not
+    workspace-scoped. The rubric result of each submission is also stored as a track attempt (part "report")."""
+
+    __tablename__ = "track_reports"
+    __table_args__ = (UniqueConstraint("user_id", "track", "module", name="uq_track_report"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    track: Mapped[str] = mapped_column(String(32))
+    module: Mapped[str] = mapped_column(String(32))
+    sections: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | submitted
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)          # latest submission
+    best_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rubric: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)  # per-section result of the latest submission
+    submissions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+    submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Certificate(Base):
+    """A track certificate, stored when first earned so that it can be verified later by its id."""
+
+    __tablename__ = "certificates"
+    __table_args__ = (UniqueConstraint("user_id", "track", name="uq_certificate_user_track"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cert_id: Mapped[str] = mapped_column(String(24), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    track: Mapped[str] = mapped_column(String(32))
+    full_name: Mapped[str] = mapped_column(String(120))        # name on the certificate when it was issued
+    completed_at: Mapped[datetime] = mapped_column(UTCDateTime)
+    issued_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class XpEntry(Base):
     """XP ledger: one row per piece of evaluated work. XP is never awarded for clicks or speed."""
 

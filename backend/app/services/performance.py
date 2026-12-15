@@ -21,8 +21,9 @@ from app.core.enums import InvestigationStatus
 from app.core.time import utcnow
 from app.models import Investigation, LearningAttempt, Report, ScenarioRun, TrackAttempt, User, XpEntry
 from app.simulation.scenarios import BY_KEY as SCENARIOS, SCENARIOS as ALL_SCENARIOS
-from app.training import learning, networking
-from app.training.networking import progress as net_progress
+from app.training import learning
+from app.training.tracks import progress as track_progress
+from app.training.tracks import registry as track_registry
 
 LEVELS: tuple[tuple[int, str], ...] = (
     (0, "Trainee"), (150, "SOC Analyst I"), (400, "SOC Analyst II"), (800, "SOC Analyst III"),
@@ -73,13 +74,14 @@ def sync_ledger(db: Session, user: User) -> None:
         topic = learning.BY_KEY.get(key)
         _add(db, have, user, "learning", key, learning.XP_PER_TOPIC,
              f"Knowledge check passed: {topic.title if topic else key} ({a.correct}/{a.total})", a.created_at)
-    track_rows = list(db.scalars(select(TrackAttempt).where(TrackAttempt.user_id == user.id, TrackAttempt.track == networking.TRACK,
-                                                           TrackAttempt.passed.is_(True))))
-    for m in networking.MODULES:
-        if m.status == "planned" or not any(a.module == m.key for a in track_rows):
-            continue
-        for x in net_progress.status(m, track_rows)["xp"]:
-            _add(db, have, user, "network", x["ref"], x["points"], x["reason"], x["when"])
+    passed_rows = list(db.scalars(select(TrackAttempt).where(TrackAttempt.user_id == user.id, TrackAttempt.passed.is_(True))))
+    for tr in track_registry.TRACKS.values():
+        track_rows = [a for a in passed_rows if a.track == tr.key]
+        for m in tr.active:
+            if not any(a.module == m.key for a in track_rows):
+                continue
+            for x in track_progress.status(m, track_rows, tr.title)["xp"]:
+                _add(db, have, user, tr.xp_source, x["ref"], x["points"], x["reason"], x["when"])
     db.flush()
 
 
@@ -264,25 +266,3 @@ def leaderboard(db: Session, me: User) -> dict[str, Any]:
     out = [{k: v for k, v in x.items() if k != "user_id"} | {"is_you": x["user_id"] == me.id} for x in ranked[:LEADERBOARD_SIZE]]
     return {"entries": out, "total_ranked": len(ranked),
             "me": {"rank": mine["rank"], "xp": mine["xp"], "level": mine["level"]} if mine else None}
-
-
-def networking_certificate(user: User, attempts: list[TrackAttempt]) -> dict[str, Any]:
-    """The Networking track certificate: issued once every module is complete, from graded attempts only."""
-    import hashlib
-
-    modules = [m for m in networking.MODULES if m.status != "planned"]
-    done, finished = 0, []
-    for m in modules:
-        st = net_progress.status(m, attempts)
-        if st["completed"]:
-            done += 1
-            finished.append(max(x["when"] for x in st["xp"]))
-    earned = bool(modules) and done == len(modules)
-    out: dict[str, Any] = {"track": networking.TITLE, "modules_total": len(modules), "modules_completed": done,
-                           "earned": earned}
-    if earned:
-        completed_at = max(finished)
-        digest = hashlib.sha256(f"{user.public_id}|{networking.TRACK}|{completed_at.isoformat()}".encode()).hexdigest()
-        out.update(certificate_id=f"CERT-NET-{digest[:10].upper()}", full_name=user.full_name, completed_at=completed_at,
-                   xp=sum(net_progress.xp_possible(m) for m in modules))
-    return out

@@ -17,7 +17,9 @@ from tests.test_phase6 import _other_junior
 
 PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
           # Open sign-up (SIGNUP_ENABLED); see tests/test_signup.py.
-          ("GET", "/api/auth/signup"), ("POST", "/api/auth/signup")}
+          ("GET", "/api/auth/signup"), ("POST", "/api/auth/signup"),
+          # Public certificate verification (only what the certificate shows); see tests/test_tracks_engine.py.
+          ("GET", "/api/certificates/{cert_id}")}
 
 
 def _api_routes():

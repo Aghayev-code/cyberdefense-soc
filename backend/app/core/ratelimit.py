@@ -52,8 +52,12 @@ PASSWORD_CHANGE_FAILURES = SlidingWindowLimiter(limit=5, window_seconds=15 * 60)
 # Every sign-up attempt per client IP (successful or not): limits invite-code guessing and mass sign-up.
 SIGNUP_ATTEMPTS_PER_IP = SlidingWindowLimiter(limit=10, window_seconds=60 * 60)
 
+# Public certificate verification per client IP: stops enumeration of certificate ids.
+CERT_VERIFY_PER_IP = SlidingWindowLimiter(limit=30, window_seconds=10 * 60)
+
 
 def reset_all() -> None:
     LOGIN_FAILURES_PER_IP.reset()
     PASSWORD_CHANGE_FAILURES.reset()
     SIGNUP_ATTEMPTS_PER_IP.reset()
+    CERT_VERIFY_PER_IP.reset()

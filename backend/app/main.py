@@ -24,6 +24,7 @@ from app.api.routes import (
     shifts,
     system,
     training,
+    tracks,
     users,
 )
 from app.core.config import get_settings
@@ -122,7 +123,7 @@ def create_app() -> FastAPI:
 
     for router in (system.router, auth.router, profile.router, onboarding.router, ingestion.router, events.router, dashboard.router,
                    rules.router, alerts.router, investigations.router, cases.router, reports.router, shifts.router,
-                   training.router, users.router):
+                   training.router, tracks.router, users.router):
         app.include_router(router, prefix="/api")
     if settings.static_dir:
         _serve_frontend(app, Path(settings.static_dir))

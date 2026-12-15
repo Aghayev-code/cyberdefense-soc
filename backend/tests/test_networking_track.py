@@ -27,7 +27,10 @@ def _pass_lessons(client, m):
 
 def test_roadmap_has_23_modules_in_five_categories(analyst_client):
     r = analyst_client.get("/api/learning/tracks").json()["items"]
-    assert r == [{"key": "networking", "title": "Networking", "modules": 23, "available": 23, "completed": 0}]
+    net = {k: r[0][k] for k in ("key", "title", "modules", "available", "completed")}
+    assert net == {"key": "networking", "title": "Networking", "modules": 23, "available": 23, "completed": 0}
+    # the SOC expansion tracks are listed after Networking with their approved module counts
+    assert [(x["key"], x["modules"]) for x in r[1:]] == [("windows", 10), ("linux", 8), ("siem", 10), ("phishing", 7), ("malware", 8)]
     t = analyst_client.get(BASE).json()
     assert [m["num"] for m in t["modules"]] == list(range(1, 24))
     assert [c["key"] for c in t["categories"]] == ["basics", "ip", "services", "enterprise", "soc"]
