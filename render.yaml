@@ -30,3 +30,8 @@ services:
         generateValue: true
       - key: BOOTSTRAP_LEAD_PASSWORD
         generateValue: true
+      # Optional first administrator (`admin`) for the Users page. Enter a temporary password in the
+      # dashboard (12+ characters, upper/lower case, digit, symbol, must not contain "admin"); it must
+      # be changed at first sign-in. Existing accounts are never modified by the bootstrap.
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

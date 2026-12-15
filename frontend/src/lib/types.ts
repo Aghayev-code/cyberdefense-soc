@@ -1283,3 +1283,39 @@ export interface NetSocResult extends NetTaskResult {
   model_answer: string
   key_points: string[]
 }
+
+export type UserRole = 'junior_analyst' | 'senior_analyst' | 'soc_manager' | 'admin'
+
+export interface AdminUser {
+  public_id: string
+  username: string
+  email: string
+  full_name: string
+  job_title: string
+  role: UserRole | string
+  role_label: string
+  is_active: boolean
+  must_change_password: boolean
+  onboarding_completed: boolean
+  locked: boolean
+  locked_until: string | null
+  failed_login_attempts: number
+  last_login_at: string | null
+  password_changed_at: string | null
+  created_at: string
+  active_sessions: number
+  is_you: boolean
+}
+
+export interface NewUserInput {
+  username: string
+  email: string
+  full_name: string
+  job_title?: string
+  role: UserRole
+}
+
+export interface TemporaryPasswordResult {
+  user: AdminUser
+  temporary_password: string
+}

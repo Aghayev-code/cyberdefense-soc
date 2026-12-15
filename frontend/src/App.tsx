@@ -34,6 +34,7 @@ import { NetworkingTrackPage } from './pages/NetworkingTrackPage'
 import { NetworkModulePage } from './pages/NetworkModulePage'
 import { NetworkToolsPage } from './pages/NetworkToolsPage'
 import { ThreatIntelPage } from './pages/ThreatIntelPage'
+import { UsersPage } from './pages/UsersPage'
 
 const IMPLEMENTED = new Set(['/', '/logs', '/alerts', '/detection-rules', '/investigations', '/playbooks', '/threat-intel', '/incidents', '/cases', '/reports', '/shifts', '/mitre', '/learning', '/performance'])
 
@@ -101,6 +102,7 @@ export default function App() {
           <Route key={m.id} path={m.path.slice(1)} element={<ModulePlaceholderPage module={m} />} />
         ))}
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="admin/users" element={<UsersPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

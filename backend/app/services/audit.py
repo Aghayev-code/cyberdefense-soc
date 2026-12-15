@@ -29,6 +29,11 @@ class AuditAction:
     RULE_IMPORT = "rule.import"
     RULE_DELETE = "rule.delete"
     DETECTION_RUN = "detection.run"
+    USER_CREATE = "user.create"
+    USER_PASSWORD_RESET = "user.password_reset"
+    USER_UNLOCK = "user.unlock"
+    USER_DEACTIVATE = "user.deactivate"
+    USER_ACTIVATE = "user.activate"
 
 
 def client_ip(request: Request | None) -> str | None:

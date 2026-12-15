@@ -143,6 +143,7 @@ BOOTSTRAP_ACCOUNTS = (
     # username, full name, job title, role, settings attribute holding the temporary password
     ("analyst", "SOC Analyst", "Junior SOC Analyst", Role.JUNIOR_ANALYST, "bootstrap_analyst_password"),
     ("lead", "SOC Shift Lead", "Senior SOC Analyst (Shift Lead)", Role.SENIOR_ANALYST, "bootstrap_lead_password"),
+    ("admin", "Platform Administrator", "Platform Administrator", Role.ADMIN, "bootstrap_admin_password"),
 )
 
 

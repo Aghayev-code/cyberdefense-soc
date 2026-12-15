@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # analyst and shift-lead accounts, supplied as deployment secrets. Never committed.
     bootstrap_analyst_password: str | None = None
     bootstrap_lead_password: str | None = None
+    # Optional first administrator (`admin`), who manages accounts on the Users page.
+    bootstrap_admin_password: str | None = None
 
     demo_initial_password: str | None = None
     demo_lead_initial_password: str | None = None

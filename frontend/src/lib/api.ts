@@ -1,4 +1,7 @@
 import type {
+  AdminUser,
+  NewUserInput,
+  TemporaryPasswordResult,
   AuditEntry,
   BatchDetail,
   BatchSummary,
@@ -160,6 +163,14 @@ export const api = {
   finishOnboarding: () => request<OnboardingState>('/onboarding/complete', { method: 'POST' }),
 
   organization: () => request<OrganizationInfo>('/organization'),
+
+  users: () => request<AdminUser[]>('/users'),
+  createUser: (body: NewUserInput) => request<TemporaryPasswordResult>('/users', { method: 'POST', body }),
+  resetUserPassword: (id: string) =>
+    request<TemporaryPasswordResult>(`/users/${encodeURIComponent(id)}/reset-password`, { method: 'POST' }),
+  unlockUser: (id: string) => request<AdminUser>(`/users/${encodeURIComponent(id)}/unlock`, { method: 'POST' }),
+  setUserActive: (id: string, active: boolean) =>
+    request<AdminUser>(`/users/${encodeURIComponent(id)}/${active ? 'activate' : 'deactivate'}`, { method: 'POST' }),
 
   dashboard: (range: DashboardRange) => request<DashboardData>(`/dashboard?range=${range}`),
 

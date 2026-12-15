@@ -1,9 +1,12 @@
+import { Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
 import { CURRENT_PHASE, MODULE_GROUPS, MODULES, isAvailable } from '../../config/navigation'
 import { cn } from '../../lib/cn'
 import { Logo } from '../ui/Logo'
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { hasPermission } = useAuth()
   return (
     <nav aria-label="SOC modules" className="flex h-full flex-col">
       <div className="flex h-14 items-center border-b border-line px-4">
@@ -49,6 +52,26 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </ul>
           </div>
         ))}
+        {hasPermission('users:manage') && (
+          <div className="mb-4">
+            <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-subtle">Administration</div>
+            <NavLink
+              to="/admin/users"
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] transition-colors',
+                  isActive
+                    ? 'bg-surface-3 text-fg shadow-[inset_2px_0_0_var(--color-accent)]'
+                    : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
+                )
+              }
+            >
+              <Users className="size-4 shrink-0 opacity-80" aria-hidden />
+              <span className="flex-1 truncate">Users</span>
+            </NavLink>
+          </div>
+        )}
       </div>
       <div className="border-t border-line px-4 py-3 text-[11px] leading-relaxed text-fg-subtle">
         {MODULES.every(isAvailable)
