@@ -94,6 +94,8 @@ describe('lab simulators answer every lab task (answer key mirrors the backend)'
     [['netstat -ano'], /0\.0\.0\.0:4444\s+0\.0\.0\.0:0\s+LISTENING\s+6120/], [['netstat'], /203\.0\.113\.10/],
     [['nmap -sn 192.168.20.0/24'], /4 hosts up/], [['nmap 192.168.20.25'], /143\/tcp\s+open/],
     [['nslookup -type=mx netlab.local'], /mail\.netlab\.local/],
+    [['ipconfig'], /Link-local IPv6 Address[ .]*: fe80::21a:2bff:fe3c:4d25%12/], [['ipconfig'], /^\s+fe80::250:56ff:fe9a:7711%12$/m],
+    [['ipconfig /all'], /DNS Servers[ .]*: 192\.168\.10\.53\n\s+fe80::250:56ff:fe9a:7711%12/], [['ipconfig'], /Default Gateway[ .]*: 192\.168\.10\.1$/m],
   ]
   it.each(TERMINAL)('terminal %j', (cmds, re) => { expect(term(cmds)).toMatch(re) })
 
@@ -180,7 +182,11 @@ describe('lab simulators answer every lab task (answer key mirrors the backend)'
     expect(r1(['conf t', 'no username cisco', 'end', 'show users']).last).not.toMatch(/cisco/)
     expect(r1(['show ipv6 interface brief']).text).toMatch(/2001:DB8:ACAD:10::1/)
     expect(r1(['show ipv6 route']).text).toMatch(/S\s+::\/0 \[1\/0\]\n\s+via 2001:DB8:FFFF::1/)
-    expect(r1(['show ipv6 neighbors']).text).toMatch(/2001:DB8:ACAD:10:21A:2BFF:FE3C:4D25\s+0 001a\.2b3c\.4d25/)
+    const nb = r1(['show ipv6 neighbors']).text
+    expect(nb).toMatch(/2001:DB8:ACAD:10:21A:2BFF:FE3C:4D25\s+0 001a\.2b3c\.4d25/)
+    expect(nb.match(/001a\.2b3c\.4d25/g)).toHaveLength(3)
+    expect(nb).toMatch(/FE80::250:56FF:FE9A:7711\s+1 0050\.569a\.7711\s+REACH Gi0\/0\.10/)
+    expect(r1(['show ipv6 interface brief']).text).toMatch(/2001:DB8:ACAD:20::1/)
     expect(r1(['sh ip ro', 'conf t', 'do sh ip int br']).text).not.toMatch(/Invalid/)
     expect(r1(['ip route 1.1.1.0 255.255.255.0 10.0.0.2']).text).toMatch(/Invalid/)
   })

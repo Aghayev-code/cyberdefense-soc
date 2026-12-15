@@ -102,13 +102,22 @@ function nmap(args: string[]): string[] {
   return out
 }
 
+// IPv6 (module 17): SLAAC EUI-64 + temporary + link-local; a rogue router (fe80::250:56ff:fe9a:7711) also sent RAs and DHCPv6 DNS
+const V6_GW = ['                                       fe80::250:56ff:fe9a:7711%12', '                                       fe80::1%12']
 const IPCONFIG = ['Windows IP Configuration', '', 'Ethernet adapter Ethernet:', '', '   Connection-specific DNS Suffix  . : netlab.local',
-  `   IPv4 Address. . . . . . . . . . . : ${ME.ip}`, `   Subnet Mask . . . . . . . . . . . : ${ME.mask}`, `   Default Gateway . . . . . . . . . : ${ME.gw}`]
+  '   IPv6 Address. . . . . . . . . . . : 2001:db8:acad:10:21a:2bff:fe3c:4d25', '   Temporary IPv6 Address. . . . . . : 2001:db8:acad:10:9c4e:51d2:e8a7:3b10',
+  '   Link-local IPv6 Address . . . . . : fe80::21a:2bff:fe3c:4d25%12',
+  `   IPv4 Address. . . . . . . . . . . : ${ME.ip}`, `   Subnet Mask . . . . . . . . . . . : ${ME.mask}`, `   Default Gateway . . . . . . . . . : ${ME.gw}`, ...V6_GW]
 const IPCONFIG_ALL = ['Windows IP Configuration', '', `   Host Name . . . . . . . . . . . . : ${ME.host}`, '', 'Ethernet adapter Ethernet:', '',
   '   Description . . . . . . . . . . . : Intel(R) Ethernet Connection', `   Physical Address. . . . . . . . . : ${ME.mac}`,
-  '   DHCP Enabled. . . . . . . . . . . : Yes', `   IPv4 Address. . . . . . . . . . . : ${ME.ip}(Preferred)`, `   Subnet Mask . . . . . . . . . . . : ${ME.mask}`,
+  '   DHCP Enabled. . . . . . . . . . . : Yes', '   Autoconfiguration Enabled . . . . : Yes',
+  '   IPv6 Address. . . . . . . . . . . : 2001:db8:acad:10:21a:2bff:fe3c:4d25(Preferred)', '   Temporary IPv6 Address. . . . . . : 2001:db8:acad:10:9c4e:51d2:e8a7:3b10(Preferred)',
+  '   Link-local IPv6 Address . . . . . : fe80::21a:2bff:fe3c:4d25%12(Preferred)',
+  `   IPv4 Address. . . . . . . . . . . : ${ME.ip}(Preferred)`, `   Subnet Mask . . . . . . . . . . . : ${ME.mask}`,
   '   Lease Obtained. . . . . . . . . . : Monday, 14 December 2026 08:02:11', '   Lease Expires . . . . . . . . . . : Monday, 14 December 2026 16:02:11',
-  `   Default Gateway . . . . . . . . . : ${ME.gw}`, `   DHCP Server . . . . . . . . . . . : ${ME.dhcp}`, `   DNS Servers . . . . . . . . . . . : ${ME.dns}`]
+  `   Default Gateway . . . . . . . . . : ${ME.gw}`, ...V6_GW, `   DHCP Server . . . . . . . . . . . : ${ME.dhcp}`,
+  '   DHCPv6 IAID . . . . . . . . . . . : 101718571', '   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-2E-3A-11-90-00-1A-2B-3C-4D-25',
+  `   DNS Servers . . . . . . . . . . . : ${ME.dns}`, '                                       fe80::250:56ff:fe9a:7711%12']
 
 export const HELP = ['Mövcud əmrlər (simulyasiya, sintetik lab şəbəkəsi):', '  ipconfig | ipconfig /all', '  ping <ip|ad>', '  arp -a', '  tracert <ip|ad>',
   '  nslookup <ad>  |  nslookup -type=mx <domen>', '  netstat | netstat -an | netstat -ano', '  nmap -sn 192.168.20.0/24  |  nmap <lab ip>', '  cls']

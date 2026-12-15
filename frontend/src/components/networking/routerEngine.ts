@@ -315,6 +315,7 @@ function showV6Neighbors(): string[] {
   return ['IPv6 Address                              Age Link-layer Addr State Interface',
     'FE80::21A:2BFF:FE3C:4D25                    0 001a.2b3c.4d25  REACH Gi0/0.10',
     '2001:DB8:ACAD:10:21A:2BFF:FE3C:4D25         0 001a.2b3c.4d25  REACH Gi0/0.10',
+    '2001:DB8:ACAD:10:9C4E:51D2:E8A7:3B10        1 001a.2b3c.4d25  STALE Gi0/0.10',
     '2001:DB8:ACAD:10:6C1F:93B2:47A0:9D11        2 001a.2b3c.4d31  STALE Gi0/0.10',
     'FE80::250:56FF:FE9A:7711                    1 0050.569a.7711  REACH Gi0/0.10',
     '2001:DB8:ACAD:20::80                        0 0050.569a.2080  REACH Gi0/1',
