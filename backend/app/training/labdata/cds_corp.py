@@ -155,6 +155,9 @@ STORY: tuple[StoryEvent, ...] = (
     StoryEvent("2026-11-18T10:11:52Z", "windows", "WS-FIN-07", "Sysmon 1 / 3 / 22 / 26",
                f"fin_q4.zip q4.bin adı ilə iş stansiyasına kopyalanır və adı msedgeupd.exe-yə dəyişdirilmiş curl.exe ilə "
                f"{EXFIL_DOMAIN} ({EXFIL_IP}) ünvanına göndərilir; fayllar 10:14:50-də silinir.", "T1048.002"),
+    StoryEvent("2026-11-18T10:16:20Z", "windows", "WS-FIN-07", "Sysmon 13 / Security 4702",
+               "upd_sync.exe özünü OneDriveUpdate.exe adı ilə kopyalayıb HKCU Run açarına əlavə edir, \\UpdSyncTask-ı hər 30 "
+               "dəqiqəyə dəyişir; service yaratmaq cəhdi (sc create) access denied ilə bitir.", "T1547.001"),
 )
 
 IOCS: tuple[tuple[str, str], ...] = (

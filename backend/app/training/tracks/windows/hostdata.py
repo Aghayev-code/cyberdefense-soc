@@ -857,3 +857,52 @@ def kerberos_4769(rid, time, *, user, service, service_sid, ip, port, enc="0x12"
            "The service name indicates the resource to which access was requested.")
     return WinEvent(rid, time, "Security", SECURITY, 4769, 0, "Kerberos Service Ticket Operations", msg, data,
                     "Audit Success" if status == "0x0" else "Audit Failure", pid=788, tid=6244, task_num=14337)
+
+
+# ---------------------------------------------------------------- Persistence: scheduled task changes and service installs (W8)
+
+
+def task_xml(name, *, command, arguments="", triggers, user_id, logon_type="InteractiveToken", run_level="LeastPrivilege",
+             hidden=False, author="", description="") -> str:
+    """The task definition as 4698/4702 show it (TaskContent): registration, triggers, principal, settings and action."""
+    reg = f"<URI>{name}</URI>" + (f"<Author>{author}</Author>" if author else "") + \
+          (f"<Description>{description}</Description>" if description else "")
+    args = f"<Arguments>{arguments}</Arguments>" if arguments else ""
+    return ('<?xml version="1.0" encoding="UTF-16"?>\n'
+            '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'
+            f'  <RegistrationInfo>{reg}</RegistrationInfo>\n'
+            f'  <Triggers>{triggers}</Triggers>\n'
+            f'  <Principals><Principal id="Author"><UserId>{user_id}</UserId><LogonType>{logon_type}</LogonType>'
+            f'<RunLevel>{run_level}</RunLevel></Principal></Principals>\n'
+            f'  <Settings><Hidden>{"true" if hidden else "false"}</Hidden><Enabled>true</Enabled></Settings>\n'
+            f'  <Actions Context="Author"><Exec><Command>{command}</Command>{args}</Exec></Actions>\n'
+            '</Task>')
+
+
+def task_event(rid, time, eid, *, name, content, user="a.karimova", sid=SID_KARIMOVA, logon_id=LOGON_KARIMOVA,
+               domain=DOMAIN, client_pid, parent_pid) -> WinEvent:
+    """4698 (created), 4702 (updated) or 4699 (deleted)."""
+    title, field = {4698: ("A scheduled task was created.", "TaskContent"),
+                    4702: ("A scheduled task was updated.", "TaskContentNew"),
+                    4699: ("A scheduled task was deleted.", "TaskContent")}[eid]
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", domain), ("SubjectLogonId", logon_id),
+            ("TaskName", name), (field, content), ("ClientProcessStartKey", str(4503599627370000 + client_pid)),
+            ("ClientProcessId", str(client_pid)), ("ParentProcessId", str(parent_pid)), ("RpcCallClientLocality", "0"),
+            ("FQDN", FQDN))
+    label = "Task New Content" if eid == 4702 else "Task Content"
+    msg = (f"{title}\n\n" + _subject(sid, user, domain, logon_id) + "\n\n"
+           f"Task Information:\n\tTask Name: \t\t{name}\n\t{label}: \t\t{content}\n\n"
+           f"Other Information:\n\tProcessCreationTime: \t\t{4503599627370000 + client_pid}\n\tClientProcessId: \t\t\t{client_pid}\n"
+           f"\tParentProcessId: \t\t\t{parent_pid}\n\tFQDN: \t\t0")
+    return WinEvent(rid, time, "Security", SECURITY, eid, 0, "Other Object Access Events", msg, data, "Audit Success",
+                    pid=1284, tid=5520, version=1, task_num=12804)
+
+
+def service_7045(rid, time, *, name, image, start="auto start", account="LocalSystem", svc_type="user mode service",
+                 sid=SID_SYSTEM) -> WinEvent:
+    msg = (f"A service was installed in the system.\n\nService Name:  {name}\nService File Name:  {image}\n"
+           f"Service Type:  {svc_type}\nService Start Type:  {start}\nService Account:  {account}")
+    data = (("ServiceName", name), ("ImagePath", image), ("ServiceType", svc_type), ("StartType", start),
+            ("AccountName", account))
+    return WinEvent(rid, time, "System", SCM, 7045, 4, "None", msg, data, "Classic", "NT AUTHORITY\\SYSTEM", sid, 812, 900,
+                    version=0)
