@@ -70,6 +70,8 @@ SENDER = "payroll@cdslab-payroll.example"
 SENDER_IP = "203.0.113.77"
 C2_DOMAIN = "cdn-update-sync.example"
 C2_IP = "198.51.100.23"
+EXFIL_DOMAIN = "upload-cdn-sync.example"            # the upload host seen in W7 (Sysmon)
+EXFIL_IP = "203.0.113.77"
 DOWNLOAD_URL = "http://cdn-update-sync.example/s/u.bin"
 SSH_SOURCE_INTERNAL = "10.20.30.47"                # the compromised workstation, moving to Linux
 
@@ -147,6 +149,12 @@ STORY: tuple[StoryEvent, ...] = (
     StoryEvent("2026-11-18T10:04:12Z", "windows", "DC-01", "Security 4768 / 4769",
                "Oflayn sındırılmış parolla svc_backup servis hesabı WS-FIN-07-dən Kerberos ilə SRV-FS-01-ə daxil olur.",
                "T1078.002"),
+    StoryEvent("2026-11-18T10:07:05Z", "windows", "WS-FIN-07", "PowerShell 4104 / WinRM 6",
+               f"upd_sync.exe PowerShell 2.0 cəhdindən sonra 5.1 ilə {C2_DOMAIN}/s/r.ps1 skriptini yaddaşa yükləyir; skript "
+               "svc_backup ilə SRV-FS-01-də Finance fayllarını D:\\Backup\\fin_q4.zip-ə arxivləyir.", "T1021.006"),
+    StoryEvent("2026-11-18T10:11:52Z", "windows", "WS-FIN-07", "Sysmon 1 / 3 / 22 / 26",
+               f"fin_q4.zip q4.bin adı ilə iş stansiyasına kopyalanır və adı msedgeupd.exe-yə dəyişdirilmiş curl.exe ilə "
+               f"{EXFIL_DOMAIN} ({EXFIL_IP}) ünvanına göndərilir; fayllar 10:14:50-də silinir.", "T1048.002"),
 )
 
 IOCS: tuple[tuple[str, str], ...] = (
@@ -155,6 +163,8 @@ IOCS: tuple[tuple[str, str], ...] = (
     ("ip", SENDER_IP),
     ("domain", C2_DOMAIN),
     ("ip", C2_IP),
+    ("domain", EXFIL_DOMAIN),
+    ("ip", EXFIL_IP),
     ("url", DOWNLOAD_URL),
     ("file", ATTACHMENT["name"]),
     ("sha256", ATTACHMENT["sha256"]),

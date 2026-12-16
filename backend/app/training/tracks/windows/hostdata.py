@@ -331,39 +331,102 @@ def task_4698(rid, time, *, name, command, user="a.karimova", sid=SID_KARIMOVA, 
 
 SYSMON_TASK = {1: ("Process Create (rule: ProcessCreate)", "Process Create"),
                3: ("Network connection detected (rule: NetworkConnect)", "Network connection detected"),
+               5: ("Process terminated (rule: ProcessTerminate)", "Process terminated"),
+               7: ("Image loaded (rule: ImageLoad)", "Image loaded"),
+               10: ("Process accessed (rule: ProcessAccess)", "Process accessed"),
                11: ("File created (rule: FileCreate)", "File created"),
-               22: ("Dns query (rule: DnsQuery)", "Dns query")}
+               13: ("Registry value set (rule: RegistryEvent)", "Registry value set"),
+               22: ("Dns query (rule: DnsQuery)", "Dns query"),
+               26: ("File Delete logged (rule: FileDeleteDetected)", "File Delete logged")}
+SYSMON_VERSION = {1: 5, 3: 5, 5: 3, 7: 3, 10: 3, 11: 2, 13: 2, 22: 5, 26: 5}
+KARIMOVA = f"{DOMAIN}\\a.karimova"
+SYSTEM_ACCOUNT = "NT AUTHORITY\\SYSTEM"
 
 
-def sysmon(rid, time, eid, fields: tuple[tuple[str, str], ...], version=5) -> WinEvent:
+def sysmon(rid, time, eid, fields: tuple[tuple[str, str], ...], version=None) -> WinEvent:
     task, title = SYSMON_TASK[eid]
     msg = f"{title}:\n" + "\n".join(f"{k}: {v}" for k, v in fields)
     return WinEvent(rid, time, SYSMON_OPERATIONAL, SYSMON, eid, 4, task, msg, fields, "0x8000000000000000",
-                    user="NT AUTHORITY\\SYSTEM", sid=SID_SYSTEM, pid=2788, tid=3420, version=version, task_num=eid)
+                    user="NT AUTHORITY\\SYSTEM", sid=SID_SYSTEM, pid=2788, tid=3420,
+                    version=SYSMON_VERSION[eid] if version is None else version, task_num=eid)
+
+
+def _utc(time: str) -> str:
+    return time.replace("T", " ").rstrip("Z")
 
 
 def sysmon_process(rid, time, *, image, pid, cmd, parent, ppid, parent_cmd, desc, product="Microsoft® Windows® Operating System",
                    company="Microsoft Corporation", original, version_text, cwd=r"C:\Users\a.karimova\Documents\\",
-                   user=f"{DOMAIN}\\a.karimova", integrity="Medium") -> WinEvent:
-    utc = time.replace("T", " ").rstrip("Z")
+                   user=KARIMOVA, integrity="Medium", hashes="", logon_id=LOGON_KARIMOVA, session="1",
+                   parent_user=None) -> WinEvent:
     return sysmon(rid, time, 1, (
-        ("RuleName", "-"), ("UtcTime", utc), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)), ("Image", image),
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)), ("Image", image),
         ("FileVersion", version_text), ("Description", desc), ("Product", product), ("Company", company),
         ("OriginalFileName", original), ("CommandLine", cmd), ("CurrentDirectory", cwd.replace("\\\\", "\\")),
-        ("User", user), ("LogonGuid", guid("logon", LOGON_KARIMOVA)), ("LogonId", LOGON_KARIMOVA), ("TerminalSessionId", "1"),
-        ("IntegrityLevel", integrity), ("Hashes", f"SHA256={sha256(image)}"), ("ParentProcessGuid", guid("proc", ppid)),
+        ("User", user), ("LogonGuid", guid("logon", logon_id)), ("LogonId", logon_id), ("TerminalSessionId", session),
+        ("IntegrityLevel", integrity), ("Hashes", f"SHA256={hashes or sha256(image)}"), ("ParentProcessGuid", guid("proc", ppid)),
         ("ParentProcessId", str(ppid)), ("ParentImage", parent), ("ParentCommandLine", parent_cmd),
-        ("ParentUser", user)))
+        ("ParentUser", parent_user or user)))
 
 
-def sysmon_network(rid, time, *, image, pid, proto, src_port, dst_ip, dst_port, dst_host="-") -> WinEvent:
-    utc = time.replace("T", " ").rstrip("Z")
+def sysmon_network(rid, time, *, image, pid, proto, src_port, dst_ip, dst_port, dst_host="-", user=KARIMOVA,
+                   src_ip="10.20.30.47") -> WinEvent:
     return sysmon(rid, time, 3, (
-        ("RuleName", "-"), ("UtcTime", utc), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)), ("Image", image),
-        ("User", f"{DOMAIN}\\a.karimova"), ("Protocol", proto), ("Initiated", "true"), ("SourceIsIpv6", "false"),
-        ("SourceIp", "10.20.30.47"), ("SourceHostname", FQDN), ("SourcePort", str(src_port)), ("SourcePortName", "-"),
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)), ("Image", image),
+        ("User", user), ("Protocol", proto), ("Initiated", "true"), ("SourceIsIpv6", "false"),
+        ("SourceIp", src_ip), ("SourceHostname", FQDN), ("SourcePort", str(src_port)), ("SourcePortName", "-"),
         ("DestinationIsIpv6", "false"), ("DestinationIp", dst_ip), ("DestinationHostname", dst_host),
-        ("DestinationPort", str(dst_port)), ("DestinationPortName", {80: "http", 443: "https"}.get(dst_port, "-"))))
+        ("DestinationPort", str(dst_port)),
+        ("DestinationPortName", {80: "http", 443: "https", 445: "microsoft-ds", 5985: "wsman"}.get(dst_port, "-"))))
+
+
+def sysmon_dns(rid, time, *, image, pid, query, result, user=KARIMOVA) -> WinEvent:
+    return sysmon(rid, time, 22, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)),
+        ("QueryName", query), ("QueryStatus", "0"), ("QueryResults", f"::ffff:{result};"), ("Image", image), ("User", user)))
+
+
+def sysmon_file(rid, time, *, image, pid, target, user=KARIMOVA) -> WinEvent:
+    return sysmon(rid, time, 11, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)),
+        ("Image", image), ("TargetFilename", target), ("CreationUtcTime", _utc(time)), ("User", user)))
+
+
+def sysmon_terminate(rid, time, *, image, pid, user=KARIMOVA) -> WinEvent:
+    return sysmon(rid, time, 5, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)),
+        ("Image", image), ("User", user)))
+
+
+def sysmon_image(rid, time, *, image, pid, loaded, version_text, desc, original, product="Microsoft (R) Windows (R) Operating System",
+                 signed="true", signature="Microsoft Windows", user=KARIMOVA) -> WinEvent:
+    return sysmon(rid, time, 7, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)),
+        ("Image", image), ("ImageLoaded", loaded), ("FileVersion", version_text), ("Description", desc),
+        ("Product", product), ("Company", "Microsoft Corporation"), ("OriginalFileName", original),
+        ("Hashes", f"SHA256={sha256(loaded)}"), ("Signed", signed), ("Signature", signature),
+        ("SignatureStatus", "Valid"), ("User", user)))
+
+
+def sysmon_access(rid, time, *, source, spid, stid, target, tpid, access, trace, source_user, target_user) -> WinEvent:
+    return sysmon(rid, time, 10, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("SourceProcessGUID", guid("proc", spid)), ("SourceProcessId", str(spid)),
+        ("SourceThreadId", str(stid)), ("SourceImage", source), ("TargetProcessGUID", guid("proc", tpid)),
+        ("TargetProcessId", str(tpid)), ("TargetImage", target), ("GrantedAccess", access), ("CallTrace", trace),
+        ("SourceUser", source_user), ("TargetUser", target_user)))
+
+
+def sysmon_registry(rid, time, *, image, pid, key, details, user=SYSTEM_ACCOUNT) -> WinEvent:
+    return sysmon(rid, time, 13, (
+        ("RuleName", "-"), ("EventType", "SetValue"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)),
+        ("ProcessId", str(pid)), ("Image", image), ("TargetObject", key), ("Details", details), ("User", user)))
+
+
+def sysmon_delete(rid, time, *, image, pid, target, hashes, executable, user=KARIMOVA) -> WinEvent:
+    return sysmon(rid, time, 26, (
+        ("RuleName", "-"), ("UtcTime", _utc(time)), ("ProcessGuid", guid("proc", pid)), ("ProcessId", str(pid)),
+        ("User", user), ("Image", image), ("TargetFilename", target), ("Hashes", f"SHA256={hashes}"),
+        ("IsExecutable", "true" if executable else "false")))
 
 
 # ---------------------------------------------------------------- System / Application / PowerShell renderers
@@ -572,7 +635,7 @@ _SYSMON_EVENTS = (
         ("User", f"{DOMAIN}\\a.karimova"))),
     sysmon_process(7727, _D + "08:54:58.770Z", image=UPD, pid=5212, cmd=f'"{UPD}" ', parent=POWERSHELL, ppid=7996,
                    parent_cmd=PS_COMMAND_LINE, desc="-", product="-", company="-", original="-", version_text="-",
-                   cwd=r"C:\Users\a.karimova\Documents\\"),
+                   cwd=r"C:\Users\a.karimova\Documents\\", hashes=corp.PAYLOAD["sha256"].upper()),
     *(sysmon_network(7728 + i, _D + t, image=UPD, pid=5212, proto="tcp", src_port=50140 + i, dst_ip=corp.C2_IP, dst_port=443)
       for i, t in enumerate(("08:55:00.104Z", "08:56:00.233Z", "08:57:00.198Z", "08:58:00.260Z"))),
 )

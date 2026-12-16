@@ -41,9 +41,9 @@ def test_new_tracks_are_listed_with_planned_modules(analyst_client):
     r = analyst_client.get("/api/learning/tracks/windows")
     assert r.status_code == 200
     t = r.json()
-    assert len(t["modules"]) == 10 and all(m["status"] == "planned" for m in t["modules"][6:])
+    assert len(t["modules"]) == 10 and all(m["status"] == "planned" for m in t["modules"][7:])
     assert t["modules"][1]["title"] == "Windows Authentication Events" and t["path"] == "/learning/tracks/windows"
-    assert analyst_client.get("/api/learning/tracks/windows/win-sysmon").status_code == 404   # planned: not open
+    assert analyst_client.get("/api/learning/tracks/windows/win-persistence").status_code == 404   # planned: not open
     assert analyst_client.get("/api/learning/tracks/nope").status_code == 404
     c = analyst_client.get("/api/learning/tracks/windows/certificate").json()
     assert c["earned"] is False and c["modules_total"] == 10 and "certificate_id" not in c
