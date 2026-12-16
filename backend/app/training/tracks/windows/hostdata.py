@@ -397,6 +397,54 @@ def ps_console(rid, time, eid, *, user=f"{DOMAIN}\\a.karimova", sid=SID_KARIMOVA
                     6120, 1, 4, {40961: "Start", 40962: "Stop"}[eid])
 
 
+PS_VERSION = "5.1.22621.4391"
+WINDOWS_POWERSHELL = "Windows PowerShell"
+WINRM_OPERATIONAL = "Microsoft-Windows-WinRM/Operational"
+
+
+def module_4103(rid, time, *, command, bindings, host_app, seq, pipeline=1, script="", user=f"{DOMAIN}\\a.karimova",
+                sid=SID_KARIMOVA, pid=7996, host="ConsoleHost", connected_user="", runspace="") -> WinEvent:
+    """PowerShell/Operational 4103 (Module Logging): one command of a pipeline and its parameter values."""
+    runspace = runspace or guid("runspace", pid)[1:-1].lower()
+    ctx = ("        Severity = Informational\n"
+           f"        Host Name = {host}\n        Host Version = {PS_VERSION}\n        Host ID = {guid('host', pid)[1:-1].lower()}\n"
+           f"        Host Application = {host_app}\n        Engine Version = {PS_VERSION}\n        Runspace ID = {runspace}\n"
+           f"        Pipeline ID = {pipeline}\n        Command Name = {command}\n        Command Type = Cmdlet\n"
+           f"        Script Name = {script}\n        Command Path = \n        Sequence Number = {seq}\n"
+           f"        User = {user}\n        Connected User = {connected_user}\n        Shell ID = Microsoft.PowerShell\n")
+    payload = f'CommandInvocation({command}): "{command}"\n' + "".join(
+        f'ParameterBinding({command}): name="{n}"; value="{v}"\n' for n, v in bindings)
+    msg = payload + "\n\nContext:\n" + ctx + "\n\nUser Data:\n"
+    data = (("ContextInfo", ctx), ("UserData", ""), ("Payload", payload))
+    return WinEvent(rid, time, PS_OPERATIONAL, PS, 4103, 4, "Executing Pipeline", msg, data, "0x0", user, sid, pid, 6188, 1,
+                    106, "To be used when operation is just executing a method")
+
+
+def engine_state(rid, time, eid, *, host_app, pid, engine=PS_VERSION, seq=1, host="ConsoleHost") -> WinEvent:
+    """Windows PowerShell (classic) 400 engine started / 403 engine stopped. HostApplication is the command line."""
+    new, prev = ("Available", "None") if eid == 400 else ("Stopped", "Available")
+    host_id = guid("host", pid)[1:-1].lower()
+    runspace = guid("runspace", pid)[1:-1].lower()
+    details = (f"\tNewEngineState={new}\n\tPreviousEngineState={prev}\n\n\tSequenceNumber={seq}\n\n\tHostName={host}\n"
+               f"\tHostVersion={engine}\n\tHostId={host_id}\n\tHostApplication={host_app}\n\tEngineVersion={engine}\n"
+               f"\tRunspaceId={runspace}\n\tPipelineId=\n\tCommandName=\n\tCommandType=\n\tScriptName=\n\tCommandPath=\n"
+               "\tCommandLine=")
+    msg = f"Engine state is changed from {prev} to {new}. \n\nDetails: \n{details}"
+    data = (("NewEngineState", new), ("PreviousEngineState", prev), ("SequenceNumber", str(seq)), ("HostName", host),
+            ("HostVersion", engine), ("HostId", host_id), ("HostApplication", host_app), ("EngineVersion", engine),
+            ("RunspaceId", runspace))
+    return WinEvent(rid, time, WINDOWS_POWERSHELL, "PowerShell", eid, 4, "Engine Lifecycle", msg, data, "Classic",
+                    "N/A", "", pid, 0, 0, 4)
+
+
+def winrm_session(rid, time, *, target, pid, user=f"{DOMAIN}\\a.karimova", sid=SID_KARIMOVA) -> WinEvent:
+    """WinRM/Operational 6: the client side of a WS-Management (PowerShell remoting) connection."""
+    conn = f"{target}/wsman?PSVersion={PS_VERSION}"
+    return WinEvent(rid, time, WINRM_OPERATIONAL, "Microsoft-Windows-WinRM", 6, 4, "WSMan Session initialize",
+                    f"Creating WSMan Session. The connection string is: {conn}", (("connection", conn),), "0x4000000000000002",
+                    user, sid, pid, 6244, 1, 3, "Start")
+
+
 # ---------------------------------------------------------------- WS-FIN-07, 18 November 2026 (UTC; host clock UTC+04:00)
 
 _D = "2026-11-18T"
