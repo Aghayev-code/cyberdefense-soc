@@ -158,6 +158,9 @@ STORY: tuple[StoryEvent, ...] = (
     StoryEvent("2026-11-18T10:16:20Z", "windows", "WS-FIN-07", "Sysmon 13 / Security 4702",
                "upd_sync.exe özünü OneDriveUpdate.exe adı ilə kopyalayıb HKCU Run açarına əlavə edir, \\UpdSyncTask-ı hər 30 "
                "dəqiqəyə dəyişir; service yaratmaq cəhdi (sc create) access denied ilə bitir.", "T1547.001"),
+    StoryEvent("2026-11-18T10:24:10Z", "windows", "SRV-FS-01", "Security 1102 / System 104 / 4719",
+               "svc_backup remoting ilə Defender real-time protection-ı söndürür, D:\\Backup\\fin_q4.zip-i silir, Security və "
+               "Windows PowerShell loglarını təmizləyir, Process Creation auditini söndürür.", "T1070.001"),
 )
 
 IOCS: tuple[tuple[str, str], ...] = (

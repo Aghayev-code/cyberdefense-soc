@@ -906,3 +906,50 @@ def service_7045(rid, time, *, name, image, start="auto start", account="LocalSy
             ("AccountName", account))
     return WinEvent(rid, time, "System", SCM, 7045, 4, "None", msg, data, "Classic", "NT AUTHORITY\\SYSTEM", sid, 812, 900,
                     version=0)
+
+
+# ---------------------------------------------------------------- Log clearing, audit policy and Defender (W9)
+
+EVENTLOG = "Microsoft-Windows-Eventlog"
+DEFENDER = "Microsoft-Windows-Windows Defender"
+DEFENDER_OPERATIONAL = DEFENDER + "/Operational"
+
+
+def audit_log_cleared_1102(rid, time, *, user, sid, logon_id, domain=DOMAIN) -> WinEvent:
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", domain), ("SubjectLogonId", logon_id))
+    msg = ("The audit log was cleared.\nSubject:\n"
+           f"\tSecurity ID:\t{_who(sid, user, domain)}\n\tAccount Name:\t{user}\n\tDomain Name:\t{domain}\n\tLogon ID:\t{logon_id}")
+    return WinEvent(rid, time, "Security", EVENTLOG, 1102, 4, "Log clear", msg, data, "Audit Success", pid=1240, tid=3712,
+                    version=0, task_num=104)
+
+
+def log_cleared_104(rid, time, *, channel, user, domain=DOMAIN, sid="") -> WinEvent:
+    data = (("SubjectUserName", user), ("SubjectDomainName", domain), ("Channel", channel), ("BackupPath", ""))
+    return WinEvent(rid, time, "System", EVENTLOG, 104, 4, "Log clear", f"The {channel} log file was cleared.", data,
+                    "Classic", f"{domain}\\{user}", sid, 1240, 3712, version=0, task_num=104)
+
+
+AUDIT_CATEGORY = {"Detailed Tracking": "%%8276", "Object Access": "%%8274", "Logon/Logoff": "%%8273",
+                  "Policy Change": "%%8277", "Account Management": "%%8278"}
+AUDIT_SUBCATEGORY = {"Process Creation": ("%%13312", "{0CCE922B-69AE-11D9-BED3-505054503030}"),
+                     "Other Object Access Events": ("%%12804", "{0CCE9227-69AE-11D9-BED3-505054503030}"),
+                     "Logon": ("%%12544", "{0CCE9215-69AE-11D9-BED3-505054503030}")}
+AUDIT_CHANGE = {"Success removed": "%%8448", "Success added": "%%8449", "Failure removed": "%%8450", "Failure added": "%%8451"}
+
+
+def audit_policy_4719(rid, time, *, category, subcategory, changes, host, user=None, sid=SID_SYSTEM, logon_id="0x3E7") -> WinEvent:
+    user = user or f"{host}$"
+    sub_id, sub_guid = AUDIT_SUBCATEGORY[subcategory]
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", logon_id),
+            ("CategoryId", AUDIT_CATEGORY[category]), ("SubcategoryId", sub_id), ("SubcategoryGuid", sub_guid),
+            ("AuditPolicyChanges", ", ".join(AUDIT_CHANGE[c] for c in changes)))
+    msg = ("System audit policy was changed.\n\n" + _subject(sid, user, DOMAIN, logon_id) + "\n\n"
+           f"Audit Policy Change:\n\tCategory:\t\t{category}\n\tSubcategory:\t\t{subcategory}\n"
+           f"\tSubcategory GUID:\t{sub_guid}\n\tChanges:\t\t{', '.join(changes)}")
+    return WinEvent(rid, time, "Security", SECURITY, 4719, 0, "Audit Policy Change", msg, data, "Audit Success", pid=4,
+                    tid=8120, version=0, task_num=13568)
+
+
+def defender(rid, time, eid, level, message, data=(), *, task="None") -> WinEvent:
+    return WinEvent(rid, time, DEFENDER_OPERATIONAL, DEFENDER, eid, level, task, message, tuple(data), "0x8000000000000000",
+                    "NT AUTHORITY\\SYSTEM", SID_SYSTEM, 3412, 5116, version=0)
