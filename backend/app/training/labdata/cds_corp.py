@@ -50,6 +50,7 @@ PEOPLE: tuple[Person, ...] = (
 HOSTS: tuple[Host, ...] = (
     Host("DC-01", "10.20.10.10", "Windows Server 2022", "Domain controller, DNS"),
     Host("EXCH-01", "10.20.10.20", "Windows Server 2019", "Mail gateway (relay)"),
+    Host("SRV-FS-01", "10.20.10.40", "Windows Server 2022", "File server (\\\\SRV-FS-01\\Finance, \\\\SRV-FS-01\\HR)"),
     Host("WS-FIN-07", "10.20.30.47", "Windows 11 23H2", "Finance workstation"),
     Host("WS-FIN-03", "10.20.30.43", "Windows 11 23H2", "Finance workstation"),
     Host("WS-IT-02", "10.20.30.62", "Windows 11 23H2", "IT admin workstation"),
@@ -112,6 +113,12 @@ STORY: tuple[StoryEvent, ...] = (
                f"{SCHEDULED_TASK} scheduled task-ı hər logon-da upd_sync.exe-ni işə salmaq üçün yaradılır.", "T1053.005"),
     StoryEvent("2026-11-18T08:55:00Z", "siem", "fw-edge", "Firewall / Sysmon 3",
                f"upd_sync.exe {C2_IP}:443 ünvanına hər ~60 saniyədən bir qoşulur (beaconing).", "T1071.001"),
+    StoryEvent("2026-11-18T09:02:10Z", "windows", "SRV-FS-01", "Security 4625",
+               f"{SSH_SOURCE_INTERNAL} (WS-FIN-07) ünvanından fayl serverinə NTLM ilə password spraying: 7 hesab, hər birinə "
+               "bir-iki parol.", "T1110.003"),
+    StoryEvent("2026-11-18T09:06:02Z", "windows", "SRV-FS-01", "Security 4624 / 5140",
+               "r.aliyev hesabı ilə uğurlu şəbəkə girişi (Logon Type 3, NTLM, mənbə WS-FIN-07) və \\\\*\\Finance paylaşımına giriş.",
+               "T1078.002"),
     StoryEvent("2026-11-18T09:18:31Z", "linux", "lnx-app-02", "auth.log (sshd)",
                f"{SSH_SOURCE_INTERNAL} ünvanından deploy hesabına bir neçə uğursuz SSH parolu.", "T1110.001"),
     StoryEvent("2026-11-18T09:20:12Z", "linux", "lnx-app-02", "auth.log (sshd)",

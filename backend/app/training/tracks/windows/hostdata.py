@@ -75,76 +75,202 @@ def hexid(n: int) -> str:
 
 
 def _subject(sid: str, name: str, domain: str, logon_id: str, title: str = "Subject") -> str:
-    shown = {SID_SYSTEM: "NT AUTHORITY\\SYSTEM", SID_NETWORK_SERVICE: "NT AUTHORITY\\NETWORK SERVICE"}.get(sid, f"{domain}\\{name}")
+    shown = _who(sid, name, domain)
     return (f"{title}:\n\tSecurity ID:\t\t{shown}\n\tAccount Name:\t\t{name}\n\tAccount Domain:\t\t{domain}\n"
             f"\tLogon ID:\t\t{logon_id}")
 
 
-LOGON_TYPE_NAME = {2: "Interactive", 3: "Network", 5: "Service", 7: "Unlock", 10: "RemoteInteractive", 11: "CachedInteractive"}
+LOGON_TYPE_NAME = {2: "Interactive", 3: "Network", 4: "Batch", 5: "Service", 7: "Unlock", 8: "NetworkCleartext",
+                   9: "NewCredentials", 10: "RemoteInteractive", 11: "CachedInteractive"}
+NULL_SUBJECT = ("S-1-0-0", "-", "-", "0x0")
+FAILURE_REASON = {"0xC0000064": "%%2313", "0xC000006A": "%%2313", "0xC0000234": "%%2307", "0xC0000072": "%%2310",
+                  "0xC000006F": "%%2311", "0xC0000070": "%%2312", "0xC0000071": "%%2309", "0xC0000193": "%%2305"}
+FAILURE_TEXT = {"%%2313": "Unknown user name or bad password.", "%%2307": "Account locked out.",
+                "%%2310": "Account currently disabled.", "%%2311": "Account logon time restriction violation.",
+                "%%2312": "User not allowed to logon at this computer.", "%%2309": "The specified account's password has expired.",
+                "%%2305": "The specified user account has expired."}
 
 
-def logon_4624(rid, time, *, user, domain, sid, logon_id, logon_type, process, ip="-", port="-", logon_process="User32",
-               auth="Negotiate", elevated="%%1843", pid=812, tid=1460) -> WinEvent:
-    sys_ = logon_type == 5
-    subject = (SID_SYSTEM, "WS-FIN-07$", DOMAIN, "0x3E7")
+def _who(sid: str, user: str, domain: str) -> str:
+    return {SID_SYSTEM: "NT AUTHORITY\\SYSTEM", SID_NETWORK_SERVICE: "NT AUTHORITY\\NETWORK SERVICE",
+            "S-1-0-0": "NULL SID"}.get(sid, f"{domain}\\{user}")
+
+
+def _auth_details(logon_type: int, logon_process: str | None, auth: str | None, lm: str | None, key: str | None):
+    """Logon process / package / NTLM version / key length as Windows fills them for each kind of logon."""
+    if logon_type == 5:
+        return logon_process or "Advapi  ", auth or "Negotiate", lm or "-", key or "0"
+    if logon_type == 3 and (auth or "NTLM") == "NTLM":
+        return logon_process or "NtLmSsp ", "NTLM", lm or "NTLM V2", key or "128"
+    if logon_type == 3 and auth == "Kerberos":
+        return logon_process or "Kerberos", "Kerberos", lm or "-", key or "0"
+    return logon_process or "User32 ", auth or "Negotiate", lm or "-", key or "0"
+
+
+def logon_4624(rid, time, *, user, domain, sid, logon_id, logon_type, process, ip="-", port="-", logon_process=None,
+               auth=None, elevated="%%1843", pid=812, tid=1460, host="WS-FIN-07", workstation=None, lm=None, key=None,
+               linked="0x0", proc_id=None) -> WinEvent:
+    """4624. Network logons (type 3) have a NULL subject and no process; the others are reported by the host itself."""
+    service = logon_type == 5
+    subject = NULL_SUBJECT if logon_type == 3 else (SID_SYSTEM, f"{host}$", DOMAIN, "0x3E7")
+    lp, pkg, lm_, key_ = _auth_details(logon_type, logon_process, auth, lm, key)
+    ws = "-" if service else (workstation or host)
+    pid_text = "0x0" if logon_type == 3 else hexid(proc_id if proc_id is not None else (pid if service else 0x2E4))
+    logon_guid = "{00000000-0000-0000-0000-000000000000}" if service or pkg == "NTLM" else guid("logon", logon_id)
     data = (("SubjectUserSid", subject[0]), ("SubjectUserName", subject[1]), ("SubjectDomainName", subject[2]),
             ("SubjectLogonId", subject[3]), ("TargetUserSid", sid), ("TargetUserName", user), ("TargetDomainName", domain),
-            ("TargetLogonId", logon_id), ("LogonType", str(logon_type)), ("LogonProcessName", logon_process if not sys_ else "Advapi  "),
-            ("AuthenticationPackageName", auth if not sys_ else "Negotiate"), ("WorkstationName", "WS-FIN-07" if not sys_ else "-"),
-            ("LogonGuid", guid("logon", logon_id) if not sys_ else "{00000000-0000-0000-0000-000000000000}"),
-            ("TransmittedServices", "-"), ("LmPackageName", "-"), ("KeyLength", "0"), ("ProcessId", hexid(pid if sys_ else 0x2E4)),
+            ("TargetLogonId", logon_id), ("LogonType", str(logon_type)), ("LogonProcessName", lp),
+            ("AuthenticationPackageName", pkg), ("WorkstationName", ws), ("LogonGuid", logon_guid),
+            ("TransmittedServices", "-"), ("LmPackageName", lm_), ("KeyLength", key_), ("ProcessId", pid_text),
             ("ProcessName", process), ("IpAddress", ip), ("IpPort", port), ("ImpersonationLevel", "%%1833"),
-            ("RestrictedAdminMode", "-"), ("TargetOutboundUserName", "-"), ("TargetOutboundDomainName", "-"),
-            ("VirtualAccount", "%%1843"), ("TargetLinkedLogonId", "0x0"), ("ElevatedToken", elevated))
-    who = "NT AUTHORITY\\SYSTEM" if sid == SID_SYSTEM else ("NT AUTHORITY\\NETWORK SERVICE" if sid == SID_NETWORK_SERVICE
-                                                            else f"{domain}\\{user}")
+            ("RestrictedAdminMode", "%%1843" if logon_type == 10 else "-"), ("TargetOutboundUserName", "-"),
+            ("TargetOutboundDomainName", "-"), ("VirtualAccount", "%%1843"), ("TargetLinkedLogonId", linked),
+            ("ElevatedToken", elevated))
     msg = ("An account was successfully logged on.\n\n" + _subject(*subject) + "\n\n"
-           f"Logon Information:\n\tLogon Type:\t\t{logon_type}\n\tRestricted Admin Mode:\t-\n\tVirtual Account:\t\tNo\n"
+           f"Logon Information:\n\tLogon Type:\t\t{logon_type}\n"
+           f"\tRestricted Admin Mode:\t{'No' if logon_type == 10 else '-'}\n\tVirtual Account:\t\tNo\n"
            f"\tElevated Token:\t\t{'Yes' if elevated == '%%1842' else 'No'}\n\n"
            "Impersonation Level:\t\tImpersonation\n\n"
-           f"New Logon:\n\tSecurity ID:\t\t{who}\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{domain}\n"
-           f"\tLogon ID:\t\t{logon_id}\n\tLinked Logon ID:\t\t0x0\n\tNetwork Account Name:\t-\n\tNetwork Account Domain:\t-\n"
-           f"\tLogon GUID:\t\t{dict(data)['LogonGuid']}\n\n"
-           f"Process Information:\n\tProcess ID:\t\t{dict(data)['ProcessId']}\n\tProcess Name:\t\t{process}\n\n"
-           f"Network Information:\n\tWorkstation Name:\t{dict(data)['WorkstationName']}\n\tSource Network Address:\t{ip}\n"
-           f"\tSource Port:\t\t{port}\n\n"
-           f"Detailed Authentication Information:\n\tLogon Process:\t\t{dict(data)['LogonProcessName'].strip()}\n"
-           f"\tAuthentication Package:\t{dict(data)['AuthenticationPackageName']}\n\tTransited Services:\t-\n"
-           "\tPackage Name (NTLM only):\t-\n\tKey Length:\t\t0\n\n"
+           f"New Logon:\n\tSecurity ID:\t\t{_who(sid, user, domain)}\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{domain}\n"
+           f"\tLogon ID:\t\t{logon_id}\n\tLinked Logon ID:\t\t{linked}\n\tNetwork Account Name:\t-\n\tNetwork Account Domain:\t-\n"
+           f"\tLogon GUID:\t\t{logon_guid}\n\n"
+           f"Process Information:\n\tProcess ID:\t\t{pid_text}\n\tProcess Name:\t\t{process}\n\n"
+           f"Network Information:\n\tWorkstation Name:\t{ws}\n\tSource Network Address:\t{ip}\n\tSource Port:\t\t{port}\n\n"
+           f"Detailed Authentication Information:\n\tLogon Process:\t\t{lp.strip()}\n\tAuthentication Package:\t{pkg}\n"
+           f"\tTransited Services:\t-\n\tPackage Name (NTLM only):\t{lm_}\n\tKey Length:\t\t{key_}\n\n"
            "This event is generated when a logon session is created. It is generated on the computer that was accessed.")
     return WinEvent(rid, time, "Security", SECURITY, 4624, 0, "Logon", msg, data, "Audit Success", pid=pid, tid=tid,
                     version=2, task_num=12544)
 
 
-def failed_4625(rid, time, *, user, logon_type, status="0xC000006D", sub="0xC000006A", ip="127.0.0.1", port="0") -> WinEvent:
-    data = (("SubjectUserSid", SID_SYSTEM), ("SubjectUserName", "WS-FIN-07$"), ("SubjectDomainName", DOMAIN),
-            ("SubjectLogonId", "0x3E7"), ("TargetUserSid", "S-1-0-0"), ("TargetUserName", user), ("TargetDomainName", DOMAIN),
-            ("Status", status), ("FailureReason", "%%2313"), ("SubStatus", sub), ("LogonType", str(logon_type)),
-            ("LogonProcessName", "User32 "), ("AuthenticationPackageName", "Negotiate"), ("WorkstationName", "WS-FIN-07"),
-            ("TransmittedServices", "-"), ("LmPackageName", "-"), ("KeyLength", "0"), ("ProcessId", "0x2e4"),
-            ("ProcessName", r"C:\Windows\System32\svchost.exe"), ("IpAddress", ip), ("IpPort", port))
-    msg = ("An account failed to log on.\n\n" + _subject(SID_SYSTEM, "WS-FIN-07$", DOMAIN, "0x3E7") + "\n\n"
+def failed_4625(rid, time, *, user, logon_type, status="0xC000006D", sub="0xC000006A", ip="127.0.0.1", port="0",
+                host="WS-FIN-07", workstation=None, auth=None, tid=1544) -> WinEvent:
+    """4625. For a network (NTLM) failure the subject is NULL and there is no caller process."""
+    network = logon_type == 3
+    subject = NULL_SUBJECT if network else (SID_SYSTEM, f"{host}$", DOMAIN, "0x3E7")
+    lp, pkg, _lm, key_ = _auth_details(logon_type, None, auth, None, None)
+    reason = FAILURE_REASON.get(sub) or FAILURE_REASON.get(status, "%%2313")
+    pid_text, pname = ("0x0", "-") if network else ("0x2e4", r"C:\Windows\System32\svchost.exe")
+    ws = workstation or host
+    data = (("SubjectUserSid", subject[0]), ("SubjectUserName", subject[1]), ("SubjectDomainName", subject[2]),
+            ("SubjectLogonId", subject[3]), ("TargetUserSid", "S-1-0-0"), ("TargetUserName", user), ("TargetDomainName", DOMAIN),
+            ("Status", status), ("FailureReason", reason), ("SubStatus", sub), ("LogonType", str(logon_type)),
+            ("LogonProcessName", lp), ("AuthenticationPackageName", pkg), ("WorkstationName", ws),
+            ("TransmittedServices", "-"), ("LmPackageName", "-"), ("KeyLength", "0"), ("ProcessId", pid_text),
+            ("ProcessName", pname), ("IpAddress", ip), ("IpPort", port))
+    msg = ("An account failed to log on.\n\n" + _subject(*subject) + "\n\n"
            f"Logon Type:\t\t\t{logon_type}\n\n"
            f"Account For Which Logon Failed:\n\tSecurity ID:\t\tNULL SID\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{DOMAIN}\n\n"
-           f"Failure Information:\n\tFailure Reason:\t\tUnknown user name or bad password.\n\tStatus:\t\t\t{status}\n"
+           f"Failure Information:\n\tFailure Reason:\t\t{FAILURE_TEXT[reason]}\n\tStatus:\t\t\t{status}\n"
            f"\tSub Status:\t\t{sub}\n\n"
-           "Process Information:\n\tCaller Process ID:\t0x2e4\n\tCaller Process Name:\tC:\\Windows\\System32\\svchost.exe\n\n"
-           f"Network Information:\n\tWorkstation Name:\tWS-FIN-07\n\tSource Network Address:\t{ip}\n\tSource Port:\t\t{port}\n\n"
-           "Detailed Authentication Information:\n\tLogon Process:\t\tUser32 \n\tAuthentication Package:\tNegotiate\n"
+           f"Process Information:\n\tCaller Process ID:\t{pid_text}\n\tCaller Process Name:\t{pname}\n\n"
+           f"Network Information:\n\tWorkstation Name:\t{ws}\n\tSource Network Address:\t{ip}\n\tSource Port:\t\t{port}\n\n"
+           f"Detailed Authentication Information:\n\tLogon Process:\t\t{lp}\n\tAuthentication Package:\t{pkg}\n"
            "\tTransited Services:\t-\n\tPackage Name (NTLM only):\t-\n\tKey Length:\t\t0\n\n"
            "This event is generated when a logon request fails. It is generated on the computer where access was attempted.")
-    return WinEvent(rid, time, "Security", SECURITY, 4625, 0, "Logon", msg, data, "Audit Failure", pid=812, tid=1544,
+    return WinEvent(rid, time, "Security", SECURITY, 4625, 0, "Logon", msg, data, "Audit Failure", pid=812, tid=tid,
                     version=0, task_num=12544)
 
 
-def special_4672(rid, time, *, user, sid, logon_id) -> WinEvent:
+def logoff_4634(rid, time, *, user, sid, logon_id, logon_type, domain=DOMAIN) -> WinEvent:
+    data = (("TargetUserSid", sid), ("TargetUserName", user), ("TargetDomainName", domain), ("TargetLogonId", logon_id),
+            ("LogonType", str(logon_type)))
+    msg = ("An account was logged off.\n\n"
+           f"Subject:\n\tSecurity ID:\t\t{_who(sid, user, domain)}\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{domain}\n"
+           f"\tLogon ID:\t\t{logon_id}\n\nLogon Type:\t\t\t{logon_type}\n\n"
+           "This event is generated when a logon session is destroyed. It may be positively correlated with a logon event "
+           "using the Logon ID value. Logon IDs are only unique between reboots on the same computer.")
+    return WinEvent(rid, time, "Security", SECURITY, 4634, 0, "Logoff", msg, data, "Audit Success", pid=812, tid=1460,
+                    task_num=12545)
+
+
+def logoff_4647(rid, time, *, user, sid, logon_id, domain=DOMAIN) -> WinEvent:
+    data = (("TargetUserSid", sid), ("TargetUserName", user), ("TargetDomainName", domain), ("TargetLogonId", logon_id))
+    msg = ("User initiated logoff:\n\n"
+           f"Subject:\n\tSecurity ID:\t\t{_who(sid, user, domain)}\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{domain}\n"
+           f"\tLogon ID:\t\t{logon_id}\n\n"
+           "This event is generated when a logoff is initiated. No further user-initiated activity can occur. "
+           "This event can be interpreted as a logoff event.")
+    return WinEvent(rid, time, "Security", SECURITY, 4647, 0, "Logoff", msg, data, "Audit Success", pid=812, tid=1460,
+                    task_num=12545)
+
+
+def explicit_4648(rid, time, *, user, sid, logon_id, target_user, target_domain, target_server, process, proc_id,
+                  ip="-", port="-", host="WS-FIN-07") -> WinEvent:
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", logon_id),
+            ("LogonGuid", "{00000000-0000-0000-0000-000000000000}"), ("TargetUserName", target_user),
+            ("TargetDomainName", target_domain), ("TargetLogonGuid", "{00000000-0000-0000-0000-000000000000}"),
+            ("TargetServerName", target_server), ("TargetInfo", target_server), ("ProcessId", hexid(proc_id)),
+            ("ProcessName", process), ("IpAddress", ip), ("IpPort", port))
+    msg = ("A logon was attempted using explicit credentials.\n\n" + _subject(sid, user, DOMAIN, logon_id) + "\n"
+           "\tLogon GUID:\t\t{00000000-0000-0000-0000-000000000000}\n\n"
+           f"Account Whose Credentials Were Used:\n\tAccount Name:\t\t{target_user}\n\tAccount Domain:\t\t{target_domain}\n"
+           "\tLogon GUID:\t\t{00000000-0000-0000-0000-000000000000}\n\n"
+           f"Target Server:\n\tTarget Server Name:\t{target_server}\n\tAdditional Information:\t{target_server}\n\n"
+           f"Process Information:\n\tProcess ID:\t\t{hexid(proc_id)}\n\tProcess Name:\t\t{process}\n\n"
+           f"Network Information:\n\tNetwork Address:\t{ip}\n\tPort:\t\t\t{port}\n\n"
+           "This event is generated when a process attempts to log on an account by explicitly specifying that account's "
+           "credentials.")
+    return WinEvent(rid, time, "Security", SECURITY, 4648, 0, "Logon", msg, data, "Audit Success", pid=812, tid=1460,
+                    task_num=12544)
+
+
+def session_47xx(rid, time, eid, *, user, sid, logon_id, session, client, client_ip) -> WinEvent:
+    """4778 (session reconnected) / 4779 (session disconnected): RDP and fast user switching."""
+    title = {4778: "A session was reconnected to a Window Station.", 4779: "A session was disconnected from a Window Station."}[eid]
+    data = (("AccountName", user), ("AccountDomain", DOMAIN), ("LogonID", logon_id), ("SessionName", session),
+            ("ClientName", client), ("ClientAddress", client_ip))
+    msg = (f"{title}\n\nSubject:\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{DOMAIN}\n\tLogon ID:\t\t{logon_id}\n\n"
+           f"Session:\n\tSession Name:\t\t{session}\n\nAdditional Information:\n\tClient Name:\t\t{client}\n"
+           f"\tClient Address:\t\t{client_ip}\n\n"
+           "This event is generated when a user reconnects to an existing Terminal Services session, or when a user "
+           "switches to an existing desktop using Fast User Switching." if eid == 4778 else
+           f"{title}\n\nSubject:\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{DOMAIN}\n\tLogon ID:\t\t{logon_id}\n\n"
+           f"Session:\n\tSession Name:\t\t{session}\n\nAdditional Information:\n\tClient Name:\t\t{client}\n"
+           f"\tClient Address:\t\t{client_ip}\n\n"
+           "This event is generated when a user disconnects from an existing Terminal Services session, or when a user "
+           "switches away from an existing desktop using Fast User Switching.")
+    return WinEvent(rid, time, "Security", SECURITY, eid, 0, "Other Logon/Logoff Events", msg, data, "Audit Success",
+                    pid=812, tid=1460, task_num=12551)
+
+
+def share_5140(rid, time, *, user, sid, logon_id, ip, port, share, path) -> WinEvent:
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", logon_id),
+            ("ObjectType", "File"), ("IpAddress", ip), ("IpPort", port), ("ShareName", share), ("ShareLocalPath", path),
+            ("AccessMask", "0x1"), ("AccessList", "%%4416\n\t\t\t\t"))
+    msg = ("A network share object was accessed.\n\n" + _subject(sid, user, DOMAIN, logon_id) + "\n\n"
+           f"Network Information:\n\tObject Type:\t\tFile\n\tSource Address:\t\t{ip}\n\tSource Port:\t\t{port}\n\n"
+           f"Share Information:\n\tShare Name:\t\t{share}\n\tShare Path:\t\t{path}\n\n"
+           "Access Request Information:\n\tAccess Mask:\t\t0x1\n\tAccesses:\t\tReadData (or ListDirectory)")
+    return WinEvent(rid, time, "Security", SECURITY, 5140, 0, "File Share", msg, data, "Audit Success", pid=4, tid=6604,
+                    version=1, task_num=12808)
+
+
+LSM = "Microsoft-Windows-TerminalServices-LocalSessionManager"
+LSM_OPERATIONAL = LSM + "/Operational"
+_LSM_TEXT = {21: "Remote Desktop Services: Session logon succeeded:", 22: "Remote Desktop Services: Shell start notification received:",
+             23: "Remote Desktop Services: Session logoff succeeded:", 24: "Remote Desktop Services: Session has been disconnected:",
+             25: "Remote Desktop Services: Session reconnection succeeded:"}
+
+
+def lsm(rid, time, eid, *, user, session, source) -> WinEvent:
+    data = (("User", f"{DOMAIN}\\{user}"), ("SessionID", str(session)))
+    msg = f"{_LSM_TEXT[eid]}\n\nUser: {DOMAIN}\\{user}\nSession ID: {session}"
+    if eid != 23:                                   # logoff (23) carries no source address
+        data += (("Address", source),)
+        msg += f"\nSource Network Address: {source}"
+    return WinEvent(rid, time, LSM_OPERATIONAL, LSM, eid, 4, "None", msg, data, "0x1000000000000000",
+                    user="NT AUTHORITY\\SYSTEM", sid=SID_SYSTEM, pid=1188, tid=2340)
+
+
+def special_4672(rid, time, *, user, sid, logon_id, domain="NT AUTHORITY") -> WinEvent:
     privs = ("SeAssignPrimaryTokenPrivilege\n\t\t\tSeTcbPrivilege\n\t\t\tSeSecurityPrivilege\n\t\t\tSeTakeOwnershipPrivilege\n"
              "\t\t\tSeLoadDriverPrivilege\n\t\t\tSeBackupPrivilege\n\t\t\tSeRestorePrivilege\n\t\t\tSeDebugPrivilege\n"
              "\t\t\tSeAuditPrivilege\n\t\t\tSeSystemEnvironmentPrivilege\n\t\t\tSeImpersonatePrivilege\n"
              "\t\t\tSeDelegateSessionUserImpersonatePrivilege")
-    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", "NT AUTHORITY"),
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", domain),
             ("SubjectLogonId", logon_id), ("PrivilegeList", privs))
-    msg = ("Special privileges assigned to new logon.\n\n" + _subject(sid, user, "NT AUTHORITY", logon_id) +
+    msg = ("Special privileges assigned to new logon.\n\n" + _subject(sid, user, domain, logon_id) +
            f"\n\nPrivileges:\t\t{privs}")
     return WinEvent(rid, time, "Security", SECURITY, 4672, 0, "Special Logon", msg, data, "Audit Success", pid=812,
                     tid=1460, task_num=12548)
