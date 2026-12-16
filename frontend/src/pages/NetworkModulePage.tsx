@@ -19,13 +19,15 @@ import { api } from '../lib/api'
 import { cn } from '../lib/cn'
 import { formatDateTime } from '../lib/format'
 import type {
-  NetLesson, NetLessonResult, NetModuleDetail, NetPTLab, NetPacket, NetSection, NetSocResult, NetTask, NetTaskResult, NetTool,
+  NetLesson, NetLessonResult, NetModuleDetail, NetPTLab, NetPacket, NetSection, NetSocResult, NetTask, NetTaskResult, NetTool, WinEventSet,
 } from '../lib/types'
+import { EventViewer } from '../components/tracks/EventViewer'
 
 type Part = 'theory' | 'check' | 'lab' | 'soc' | 'report' | 'tools' | 'done'
 const PARTS: Part[] = ['theory', 'check', 'lab', 'soc', 'report', 'tools', 'done']
 const TOOL_LABEL: Record<NetTool, string> = {
   terminal: 'Terminal', capture: 'Wireshark capture', subnet: 'Subnet calculator', evidence: 'Evidence', cli: 'Cisco CLI',
+  events: 'Event Viewer',
 }
 const PART_NAME: Record<string, string> = { lesson: 'lesson', lab: 'lab', soc: 'SOC', report: 'report', theory: 'theory (v1)', practice: 'practice (v1)' }
 
@@ -371,17 +373,18 @@ function Locked({ text, action }: { text: string; action: ReactNode }) {
   )
 }
 
-function Tools({ tools, capture, device }: { tools: NetTool[]; capture: NetPacket[]; device: 'sw1' | 'r1' }) {
+function Tools({ tools, capture, device, events }: { tools: NetTool[]; capture: NetPacket[]; device: 'sw1' | 'r1'; events?: WinEventSet }) {
   const [tool, setTool] = useState<NetTool | undefined>(tools[0])
   if (!tool) return null
   return (
-    <div className="space-y-2 lg:sticky lg:top-4 lg:self-start">
+    <div className="min-w-0 space-y-2 lg:sticky lg:top-4 lg:self-start">
       {tools.length > 1 && <Segmented label="Lab tool" value={tool as 'terminal'} onChange={setTool} options={tools.map((t) => ({ value: t, label: TOOL_LABEL[t] }))} />}
       {/* every tool stays mounted so terminal history survives switching */}
       <div hidden={tool !== 'terminal'}>{tools.includes('terminal') && <LabTerminal />}</div>
       <div hidden={tool !== 'cli'}>{tools.includes('cli') && <CiscoCli device={device} />}</div>
       <div hidden={tool !== 'capture'}>{tools.includes('capture') && <CaptureViewer packets={capture} />}</div>
       <div hidden={tool !== 'subnet'}>{tools.includes('subnet') && <SubnetCalculator />}</div>
+      <div hidden={tool !== 'events'}>{tools.includes('events') && events && <EventViewer set={events} />}</div>
       <ToolBus set={setTool} />
     </div>
   )
@@ -413,7 +416,7 @@ function Lab({ track, mod, reload, goSoc }: { track: string; mod: NetModuleDetai
   return (
     <div className="space-y-4">
       <div className={cn('grid gap-4', tools.length > 0 && 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')}>
-        {tools.length > 0 && <Tools tools={tools} capture={lab.capture} device={lab.cli === 'r1' ? 'r1' : 'sw1'} />}
+        {tools.length > 0 && <Tools tools={tools} capture={lab.capture} device={lab.cli === 'r1' ? 'r1' : 'sw1'} events={lab.events} />}
         <section className="rounded-lg border border-line bg-surface p-5" aria-labelledby="tasks-title">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 id="tasks-title" className="text-sm font-semibold">Practical lab</h3>
@@ -439,7 +442,7 @@ function Lab({ track, mod, reload, goSoc }: { track: string; mod: NetModuleDetai
       <div className="grid gap-4 lg:grid-cols-2" lang="az">
         {lab.real_tools.length > 0 && (
           <section className="rounded-lg border border-line bg-surface p-5">
-            <h3 className="text-sm font-semibold">Öz kompüterinizdə (Wireshark, terminal)</h3>
+            <h3 className="text-sm font-semibold">Öz kompüterinizdə{track === 'networking' ? ' (Wireshark, terminal)' : ''}</h3>
             <p className="mt-0.5 text-xs text-fg-subtle">Yalnız öz cihazınızda və öz şəbəkənizdə işlədin.</p>
             <ul className="mt-2 space-y-2">
               {lab.real_tools.map((r) => (

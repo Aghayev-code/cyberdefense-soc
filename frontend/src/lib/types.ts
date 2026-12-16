@@ -1207,7 +1207,7 @@ export interface NetPacket {
   layers: { name: string; lines: string[] }[]
 }
 
-export type NetTool = 'terminal' | 'capture' | 'subnet' | 'evidence' | 'cli'
+export type NetTool = 'terminal' | 'capture' | 'subnet' | 'evidence' | 'cli' | 'events'
 
 export interface NetTask {
   id: string
@@ -1257,6 +1257,50 @@ export interface NetLab {
   capture: NetPacket[]
   cli: string
   platform: { label: string; path: string }[]
+  events?: WinEventSet
+}
+
+/** One synthetic Windows event of the Event Viewer simulator (times are UTC). */
+export interface WinEventRecord {
+  rid: number
+  time: string
+  channel: string
+  provider: string
+  eid: number
+  level: number
+  task: string
+  task_num: number
+  opcode: string
+  keywords: string
+  user: string
+  sid: string
+  pid: number
+  tid: number
+  version: number
+  message: string
+  data: [string, string][]
+}
+
+export interface WinLogInfo {
+  name: string
+  group: string
+  kind: string
+  path: string
+  max_kb: number
+  size_kb: number
+  retention: 'overwrite' | 'archive' | 'keep'
+  enabled: boolean
+  oldest: string
+  records: number
+}
+
+export interface WinEventSet {
+  computer: string
+  utc_offset: number
+  tz_name: string
+  note: string
+  logs: WinLogInfo[]
+  events: WinEventRecord[]
 }
 
 export interface NetSoc {

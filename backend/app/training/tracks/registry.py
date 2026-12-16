@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from app.training import networking
 from app.training.tracks.engine import TrackModule, prepare
+from app.training.tracks.windows import w01_architecture
 
 
 @dataclass(frozen=True)
@@ -170,7 +171,10 @@ MALWARE_CATEGORIES = (("basics", "I. Əsaslar"), ("static", "II. Statik analiz")
 
 # ---------------------------------------------------------------- written module content (added phase by phase)
 
-READY: dict[str, dict[str, TrackModule]] = {"windows": {}, "linux": {}, "siem": {}, "phishing": {}, "malware": {}}
+READY: dict[str, dict[str, TrackModule]] = {
+    "windows": {m.key: m for m in (w01_architecture.MODULE,)},
+    "linux": {}, "siem": {}, "phishing": {}, "malware": {},
+}
 
 
 def _tracks() -> dict[str, Track]:

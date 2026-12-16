@@ -25,7 +25,7 @@ import math
 import random
 from dataclasses import dataclass, field, replace
 
-from app.training.tracks.items import Packet, Question, Task, task_correct
+from app.training.tracks.items import EventSet, Packet, Question, Task, WinEvent, WinLog, task_correct  # noqa: F401
 
 LAB_RATIO = 0.75
 XP_LESSON, XP_LAB, XP_SOC = 5, 40, 60
@@ -132,6 +132,7 @@ class TrackModule:
     platform: tuple[tuple[str, str], ...] = field(default=())
     ext: tuple[ExtTask, ...] = ()               # real-tool tasks (new tracks)
     report: ReportSpec | None = None            # capstone incident report (new tracks)
+    events: EventSet | None = None              # Event Viewer simulator dataset of the lab (Windows track)
 
 
 # ---------------------------------------------------------------- option shuffling
@@ -254,7 +255,20 @@ def lab(m: TrackModule) -> dict:
     return {"tasks": [_task(t) for t in m.lab], "pass_mark": lab_pass_mark(len(m.lab)),
             "real_tools": [{"tool": a, "command": b, "shows": c} for a, b, c in m.real_tools],
             "capture": [_packet(p) for p in m.capture], "cli": m.cli,
-            "platform": [{"label": a, "path": b} for a, b in m.platform]}
+            "platform": [{"label": a, "path": b} for a, b in m.platform],
+            **({"events": event_set(m.events)} if m.events else {})}
+
+
+def event_set(es: EventSet) -> dict:
+    return {"computer": es.computer, "utc_offset": es.utc_offset, "tz_name": es.tz_name, "note": es.note,
+            "logs": [{"name": g.name, "group": g.group, "kind": g.kind, "path": g.path, "max_kb": g.max_kb,
+                      "size_kb": g.size_kb, "retention": g.retention, "enabled": g.enabled, "oldest": g.oldest,
+                      "records": g.records} for g in es.logs],
+            "events": [{"rid": e.rid, "time": e.time, "channel": e.channel, "provider": e.provider, "eid": e.eid,
+                        "level": e.level, "task": e.task, "task_num": e.task_num, "opcode": e.opcode,
+                        "keywords": e.keywords, "user": e.user, "sid": e.sid, "pid": e.pid, "tid": e.tid,
+                        "version": e.version, "message": e.message, "data": [[k, v] for k, v in e.data]}
+                       for e in es.events]}
 
 
 def soc(m: TrackModule) -> dict | None:
