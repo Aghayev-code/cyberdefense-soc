@@ -54,6 +54,7 @@ HOSTS: tuple[Host, ...] = (
     Host("WS-FIN-07", "10.20.30.47", "Windows 11 23H2", "Finance workstation"),
     Host("WS-FIN-03", "10.20.30.43", "Windows 11 23H2", "Finance workstation"),
     Host("WS-IT-02", "10.20.30.62", "Windows 11 23H2", "IT admin workstation"),
+    Host("WS-IT-03", "10.20.30.63", "Windows 11 23H2", "IT helpdesk workstation"),
     Host("WS-HR-04", "10.20.30.74", "Windows 11 23H2", "HR workstation"),
     Host("lnx-app-02", "10.20.40.12", "Ubuntu 22.04 LTS", "Internal application server"),
     Host("lnx-bkp-01", "10.20.40.30", "Rocky Linux 9", "Backup server"),
@@ -119,6 +120,9 @@ STORY: tuple[StoryEvent, ...] = (
     StoryEvent("2026-11-18T09:06:02Z", "windows", "SRV-FS-01", "Security 4624 / 5140",
                "r.aliyev hesabı ilə uğurlu şəbəkə girişi (Logon Type 3, NTLM, mənbə WS-FIN-07) və \\\\*\\Finance paylaşımına giriş.",
                "T1078.002"),
+    StoryEvent("2026-11-18T09:12:02Z", "windows", "DC-01", "Security 4771 / 4740",
+               "WS-FIN-07-dən Kerberos pre-authentication ilə brute force (Administrator, s.huseynli, t.mammadov, hər birinə 8 "
+               "parol): s.huseynli və t.mammadov hesabları bloklanır.", "T1110.001"),
     StoryEvent("2026-11-18T09:18:31Z", "linux", "lnx-app-02", "auth.log (sshd)",
                f"{SSH_SOURCE_INTERNAL} ünvanından deploy hesabına bir neçə uğursuz SSH parolu.", "T1110.001"),
     StoryEvent("2026-11-18T09:20:12Z", "linux", "lnx-app-02", "auth.log (sshd)",

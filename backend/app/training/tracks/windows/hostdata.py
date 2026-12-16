@@ -547,3 +547,145 @@ WS_FIN_07 = EventSet(
     note="WS-FIN-07 (Finance, a.karimova), 18.11.2026, 08:29–08:59 UTC aralığı. Log fayllarında daha çox hadisə var; "
          "simulyator yalnız bu yarım saatı göstərir.",
 )
+
+
+# ---------------------------------------------------------------- Account management, lockout and DC authentication (W3, W4)
+
+DN_BASE = "DC=cdslab,DC=example"
+_UAC_TEXT = {"0x15": "\n\t\tAccount Disabled\n\t\t'Password Not Required' - Enabled\n\t\t'Normal Account' - Enabled",
+             "0x10": "\n\t\t'Account Disabled' - Disabled\n\t\t'Password Not Required' - Disabled",
+             "0x11": "\n\t\tAccount Disabled"}
+_ATTR_ROWS = (("SamAccountName", "SAM Account Name"), ("DisplayName", "Display Name"), ("UserPrincipalName", "User Principal Name"),
+              ("HomeDirectory", "Home Directory"), ("HomePath", "Home Drive"), ("ScriptPath", "Script Path"),
+              ("ProfilePath", "Profile Path"), ("UserWorkstations", "User Workstations"), ("PasswordLastSet", "Password Last Set"),
+              ("AccountExpires", "Account Expires"), ("PrimaryGroupId", "Primary Group ID"),
+              ("AllowedToDelegateTo", "AllowedToDelegateTo"), ("OldUacValue", "Old UAC Value"), ("NewUacValue", "New UAC Value"),
+              ("UserAccountControl", "User Account Control"), ("UserParameters", "User Parameters"), ("SidHistory", "SID History"),
+              ("LogonHours", "Logon Hours"))
+
+
+def _target(sid, user, domain=DOMAIN, title="Target Account"):
+    return f"{title}:\n\tSecurity ID:\t\t{_who(sid, user, domain)}\n\tAccount Name:\t\t{user}\n\tAccount Domain:\t\t{domain}"
+
+
+def _acct(rid, time, eid, task, task_num, msg, data, *, failure=False, tid=5120):
+    return WinEvent(rid, time, "Security", SECURITY, eid, 0, task, msg, data, "Audit Failure" if failure else "Audit Success",
+                    pid=788, tid=tid, task_num=task_num)
+
+
+def _attrs(values: dict[str, str]) -> tuple[tuple[str, str], ...]:
+    return tuple((k, values.get(k, "-")) for k, _ in _ATTR_ROWS)
+
+
+def _attr_text(values: dict[str, str]) -> str:
+    rows = []
+    for k, label in _ATTR_ROWS:
+        v = values.get(k, "-")
+        if k == "UserAccountControl" and v != "-":
+            v = _UAC_TEXT.get(values.get("NewUacValue", ""), v)
+        rows.append(f"\t{label}:\t{v}")
+    return "\n".join(rows)
+
+
+def _subj_data(admin):
+    sid, user, logon_id = admin
+    return (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", logon_id))
+
+
+def user_4720(rid, time, *, admin, user, sid, display, upn) -> WinEvent:
+    """4720: a user account was created (ADUC creates it disabled, with 'password not required', then sets both)."""
+    attrs = {"SamAccountName": user, "DisplayName": display, "UserPrincipalName": upn, "PasswordLastSet": "%%1794",
+             "AccountExpires": "%%1794", "PrimaryGroupId": "513", "OldUacValue": "0x0", "NewUacValue": "0x15",
+             "UserAccountControl": "\n\t\t%%2080\n\t\t%%2082\n\t\t%%2084", "SidHistory": "-", "LogonHours": "%%1793"}
+    data = (("TargetUserName", user), ("TargetDomainName", DOMAIN), ("TargetSid", sid)) + _subj_data(admin) + \
+           (("PrivilegeList", "-"),) + _attrs(attrs)
+    shown = dict(attrs, PasswordLastSet="<never>", AccountExpires="<never>", LogonHours="All")
+    msg = ("A user account was created.\n\n" + _subject(admin[0], admin[1], DOMAIN, admin[2]) + "\n\n" +
+           _target(sid, user, title="New Account") + "\n\nAttributes:\n" + _attr_text(shown) +
+           "\n\nAdditional Information:\n\tPrivileges\t\t-")
+    return _acct(rid, time, 4720, "User Account Management", 13824, msg, data)
+
+
+def user_4738(rid, time, *, admin, user, sid, changed: dict[str, str]) -> WinEvent:
+    """4738: a user account was changed. Only the changed attributes have a value; the rest are '-'."""
+    data = (("Dummy", "-"), ("TargetUserName", user), ("TargetDomainName", DOMAIN), ("TargetSid", sid)) + _subj_data(admin) + \
+           (("PrivilegeList", "-"),) + _attrs(changed)
+    msg = ("A user account was changed.\n\n" + _subject(admin[0], admin[1], DOMAIN, admin[2]) + "\n\n" + _target(sid, user) +
+           "\n\nChanged Attributes:\n" + _attr_text(changed) + "\n\nAdditional Information:\n\tPrivileges:\t\t-")
+    return _acct(rid, time, 4738, "User Account Management", 13824, msg, data)
+
+
+_SIMPLE = {4722: "A user account was enabled.", 4725: "A user account was disabled.", 4726: "A user account was deleted.",
+           4767: "A user account was unlocked.", 4723: "An attempt was made to change an account's password.",
+           4724: "An attempt was made to reset an account's password."}
+
+
+def user_simple(rid, time, eid, *, admin, user, sid, failure=False) -> WinEvent:
+    """4722 enabled, 4725 disabled, 4726 deleted, 4767 unlocked, 4723 password change, 4724 password reset."""
+    data = (("TargetUserName", user), ("TargetDomainName", DOMAIN), ("TargetSid", sid)) + _subj_data(admin)
+    tail = ""
+    if eid in (4723, 4724, 4726):
+        data += (("PrivilegeList", "-"),)
+        tail = "\n\nAdditional Information:\n\tPrivileges\t\t-"
+    msg = _SIMPLE[eid] + "\n\n" + _subject(admin[0], admin[1], DOMAIN, admin[2]) + "\n\n" + _target(sid, user) + tail
+    return _acct(rid, time, eid, "User Account Management", 13824, msg, data, failure=failure)
+
+
+_GROUP = {4728: ("A member was added to a security-enabled global group.", "Member"),
+          4729: ("A member was removed from a security-enabled global group.", "Member"),
+          4732: ("A member was added to a security-enabled local group.", "Member"),
+          4733: ("A member was removed from a security-enabled local group.", "Member"),
+          4756: ("A member was added to a security-enabled universal group.", "Member"),
+          4757: ("A member was removed from a security-enabled universal group.", "Member")}
+
+
+def group_member(rid, time, eid, *, admin, member, member_dn, member_sid, group, group_sid, group_domain=DOMAIN) -> WinEvent:
+    """4728/4729 (global), 4732/4733 (local / domain local), 4756/4757 (universal). MemberName is a DN in AD."""
+    title, _ = _GROUP[eid]
+    data = (("MemberName", member_dn), ("MemberSid", member_sid), ("TargetUserName", group), ("TargetDomainName", group_domain),
+            ("TargetSid", group_sid)) + _subj_data(admin) + (("PrivilegeList", "-"),)
+    msg = (title + "\n\n" + _subject(admin[0], admin[1], DOMAIN, admin[2]) + "\n\n"
+           f"Member:\n\tSecurity ID:\t\t{DOMAIN}\\{member}\n\tAccount Name:\t\t{member_dn}\n\n"
+           f"Group:\n\tSecurity ID:\t\t{group_domain}\\{group}\n\tGroup Name:\t\t{group}\n\tGroup Domain:\t\t{group_domain}\n\n"
+           "Additional Information:\n\tPrivileges:\t\t-")
+    return _acct(rid, time, eid, "Security Group Management", 13826, msg, data)
+
+
+def lockout_4740(rid, time, *, user, sid, caller, dc="DC-01") -> WinEvent:
+    """4740 is written on the PDC emulator. The caller computer is stored in TargetDomainName; it is often empty when the
+    bad passwords came through Kerberos."""
+    data = (("TargetUserName", user), ("TargetDomainName", caller), ("TargetSid", sid), ("SubjectUserSid", SID_SYSTEM),
+            ("SubjectUserName", f"{dc}$"), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", "0x3E7"))
+    msg = ("A user account was locked out.\n\n" + _subject(SID_SYSTEM, f"{dc}$", DOMAIN, "0x3E7") + "\n\n"
+           f"Account That Was Locked Out:\n\tSecurity ID:\t\t{DOMAIN}\\{user}\n\tAccount Name:\t\t{user}\n\n"
+           f"Additional Information:\n\tCaller Computer Name:\t{caller}")
+    return _acct(rid, time, 4740, "User Account Management", 13824, msg, data)
+
+
+KERBEROS_FAILURE = {"0x18": "KDC_ERR_PREAUTH_FAILED", "0x12": "KDC_ERR_CLIENT_REVOKED", "0x6": "KDC_ERR_C_PRINCIPAL_UNKNOWN",
+                    "0x17": "KDC_ERR_KEY_EXPIRED", "0x25": "KRB_AP_ERR_SKEW"}
+
+
+def kerberos_4771(rid, time, *, user, sid, ip, port, status="0x18", realm="CDSLAB") -> WinEvent:
+    data = (("TargetUserName", user), ("TargetSid", sid), ("ServiceName", f"krbtgt/{realm}"), ("TicketOptions", "0x40810010"),
+            ("Status", status), ("PreAuthType", "2"), ("IpAddress", f"::ffff:{ip}"), ("IpPort", str(port)),
+            ("CertIssuerName", ""), ("CertSerialNumber", ""), ("CertThumbprint", ""))
+    msg = ("Kerberos pre-authentication failed.\n\n"
+           f"Account Information:\n\tSecurity ID:\t\t{DOMAIN}\\{user}\n\tAccount Name:\t\t{user}\n\n"
+           f"Service Information:\n\tService Name:\t\tkrbtgt/{realm}\n\n"
+           f"Network Information:\n\tClient Address:\t\t::ffff:{ip}\n\tClient Port:\t\t{port}\n\n"
+           f"Additional Information:\n\tTicket Options:\t\t0x40810010\n\tFailure Code:\t\t{status}\n\tPre-Authentication Type:\t2\n\n"
+           "Certificate Information:\n\tCertificate Issuer Name:\t\t\n\tCertificate Serial Number:\t\n\tCertificate Thumbprint:\t\t\n\n"
+           "Certificate information is only provided if a certificate was used for pre-authentication.")
+    return WinEvent(rid, time, "Security", SECURITY, 4771, 0, "Kerberos Authentication Service", msg, data, "Audit Failure",
+                    pid=788, tid=6244, task_num=14339)
+
+
+def ntlm_4776(rid, time, *, user, workstation, status="0x0") -> WinEvent:
+    data = (("PackageName", "MICROSOFT_AUTHENTICATION_PACKAGE_V1_0"), ("TargetUserName", user), ("Workstation", workstation),
+            ("Status", status))
+    msg = ("The computer attempted to validate the credentials for an account.\n\n"
+           "Authentication Package:\tMICROSOFT_AUTHENTICATION_PACKAGE_V1_0\n"
+           f"Logon Account:\t{user}\nSource Workstation:\t{workstation}\nError Code:\t{status}")
+    return WinEvent(rid, time, "Security", SECURITY, 4776, 0, "Credential Validation", msg, data,
+                    "Audit Success" if status == "0x0" else "Audit Failure", pid=788, tid=6244, task_num=14336)
