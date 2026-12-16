@@ -50,9 +50,11 @@ PEOPLE: tuple[Person, ...] = (
 HOSTS: tuple[Host, ...] = (
     Host("DC-01", "10.20.10.10", "Windows Server 2022", "Domain controller, DNS"),
     Host("EXCH-01", "10.20.10.20", "Windows Server 2019", "Mail gateway (relay)"),
+    Host("SRV-SQL-01", "10.20.10.50", "Windows Server 2019", "SQL Server and reporting (svc_sql, svc_report)"),
     Host("SRV-FS-01", "10.20.10.40", "Windows Server 2022", "File server (\\\\SRV-FS-01\\Finance, \\\\SRV-FS-01\\HR)"),
     Host("WS-FIN-07", "10.20.30.47", "Windows 11 23H2", "Finance workstation"),
     Host("WS-FIN-03", "10.20.30.43", "Windows 11 23H2", "Finance workstation"),
+    Host("WS-FIN-05", "10.20.30.45", "Windows 11 23H2", "Finance workstation (new employee)"),
     Host("WS-IT-02", "10.20.30.62", "Windows 11 23H2", "IT admin workstation"),
     Host("WS-IT-03", "10.20.30.63", "Windows 11 23H2", "IT helpdesk workstation"),
     Host("WS-HR-04", "10.20.30.74", "Windows 11 23H2", "HR workstation"),
@@ -131,8 +133,14 @@ STORY: tuple[StoryEvent, ...] = (
                "deploy hesabı sudo cəhdi edir: \"user NOT in sudoers\".", ""),
     StoryEvent("2026-11-18T09:31:08Z", "linux", "lnx-app-02", "syslog (cron) / auditd",
                f"deploy-un crontab-ına {C2_DOMAIN} ünvanından skript yükləyən sətir əlavə olunur.", "T1053.003"),
+    StoryEvent("2026-11-18T09:36:01Z", "windows", "DC-01", "Security 4769 / 4768",
+               "WS-FIN-07-dən r.aliyev adı ilə Kerberoasting (svc_sql, svc_report, svc_backup üçün RC4 servis biletləri), "
+               "hesab adlarının yoxlanması və svc_legacy üçün AS-REP roasting.", "T1558.003"),
     StoryEvent("2026-11-18T09:40:00Z", "siem", "SIEM", "Korrelyasiya",
                "Phishing → PowerShell → yükləmə → scheduled task → beaconing → SSH → cron: bir hücum zənciri.", ""),
+    StoryEvent("2026-11-18T10:04:12Z", "windows", "DC-01", "Security 4768 / 4769",
+               "Oflayn sındırılmış parolla svc_backup servis hesabı WS-FIN-07-dən Kerberos ilə SRV-FS-01-ə daxil olur.",
+               "T1078.002"),
 )
 
 IOCS: tuple[tuple[str, str], ...] = (

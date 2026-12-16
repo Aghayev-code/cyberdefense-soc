@@ -689,3 +689,50 @@ def ntlm_4776(rid, time, *, user, workstation, status="0x0") -> WinEvent:
            f"Logon Account:\t{user}\nSource Workstation:\t{workstation}\nError Code:\t{status}")
     return WinEvent(rid, time, "Security", SECURITY, 4776, 0, "Credential Validation", msg, data,
                     "Audit Success" if status == "0x0" else "Audit Failure", pid=788, tid=6244, task_num=14336)
+
+
+ENC_TYPE = {"0x1": "DES-CBC-CRC", "0x3": "DES-CBC-MD5", "0x11": "AES128-CTS-HMAC-SHA1-96", "0x12": "AES256-CTS-HMAC-SHA1-96",
+            "0x17": "RC4-HMAC", "0x18": "RC4-HMAC-EXP", "0xffffffff": "-"}
+REALM = "CDSLAB.EXAMPLE"
+
+
+def kerberos_4768(rid, time, *, user, sid, ip, port, status="0x0", enc="0x12", preauth="2", options="0x40810010") -> WinEvent:
+    """4768: TGT requested (AS exchange). A failure (e.g. 0x6 unknown user) has a NULL SID, no encryption type and no
+    pre-authentication type; pre-authentication type 0 means the account does not require Kerberos pre-authentication."""
+    ok = status == "0x0"
+    sid_ = sid if ok else "S-1-0-0"
+    data = (("TargetUserName", user), ("TargetDomainName", REALM), ("TargetSid", sid_), ("ServiceName", "krbtgt"),
+            ("ServiceSid", "S-1-5-21-3623811015-3361044348-30300820-502" if ok else "S-1-0-0"), ("TicketOptions", options),
+            ("Status", status), ("TicketEncryptionType", enc if ok else "0xffffffff"), ("PreAuthType", preauth if ok else "-"),
+            ("IpAddress", f"::ffff:{ip}"), ("IpPort", str(port)), ("CertIssuerName", ""), ("CertSerialNumber", ""),
+            ("CertThumbprint", ""))
+    msg = ("A Kerberos authentication ticket (TGT) was requested.\n\n"
+           f"Account Information:\n\tAccount Name:\t\t{user}\n\tSupplied Realm Name:\t{REALM}\n"
+           f"\tUser ID:\t\t\t{DOMAIN + chr(92) + user if ok else 'NULL SID'}\n\n"
+           f"Service Information:\n\tService Name:\t\tkrbtgt\n\tService ID:\t\t{DOMAIN + chr(92) + 'krbtgt' if ok else 'NULL SID'}\n\n"
+           f"Network Information:\n\tClient Address:\t\t::ffff:{ip}\n\tClient Port:\t\t{port}\n\n"
+           f"Additional Information:\n\tTicket Options:\t\t{options}\n\tResult Code:\t\t{status}\n"
+           f"\tTicket Encryption Type:\t{enc if ok else '0xFFFFFFFF'}\n\tPre-Authentication Type:\t{preauth if ok else '-'}\n\n"
+           "Certificate Information:\n\tCertificate Issuer Name:\t\t\n\tCertificate Serial Number:\t\n\tCertificate Thumbprint:\t\t\n\n"
+           "Certificate information is only provided if a certificate was used for pre-authentication.\n\n"
+           "Pre-authentication types, ticket options, encryption types and result codes are defined in RFC 4120.")
+    return WinEvent(rid, time, "Security", SECURITY, 4768, 0, "Kerberos Authentication Service", msg, data,
+                    "Audit Success" if ok else "Audit Failure", pid=788, tid=6244, task_num=14339)
+
+
+def kerberos_4769(rid, time, *, user, service, service_sid, ip, port, enc="0x12", options="0x40810000", status="0x0") -> WinEvent:
+    """4769: service ticket requested (TGS exchange). Service Name is the account that owns the SPN, not the SPN itself."""
+    logon_guid = guid("tgs", user, rid)
+    data = (("TargetUserName", f"{user}@{REALM}"), ("TargetDomainName", REALM), ("ServiceName", service),
+            ("ServiceSid", service_sid), ("TicketOptions", options), ("TicketEncryptionType", enc), ("IpAddress", f"::ffff:{ip}"),
+            ("IpPort", str(port)), ("Status", status), ("LogonGuid", logon_guid), ("TransmittedServices", "-"))
+    msg = ("A Kerberos service ticket was requested.\n\n"
+           f"Account Information:\n\tAccount Name:\t\t{user}@{REALM}\n\tAccount Domain:\t\t{REALM}\n\tLogon GUID:\t\t{logon_guid}\n\n"
+           f"Service Information:\n\tService Name:\t\t{service}\n\tService ID:\t\t{DOMAIN}\\{service}\n\n"
+           f"Network Information:\n\tClient Address:\t\t::ffff:{ip}\n\tClient Port:\t\t{port}\n\n"
+           f"Additional Information:\n\tTicket Options:\t\t{options}\n\tTicket Encryption Type:\t{enc}\n\tFailure Code:\t\t{status}\n"
+           "\tTransited Services:\t-\n\n"
+           "This event is generated every time access is requested to a resource such as a computer or a Windows service. "
+           "The service name indicates the resource to which access was requested.")
+    return WinEvent(rid, time, "Security", SECURITY, 4769, 0, "Kerberos Service Ticket Operations", msg, data,
+                    "Audit Success" if status == "0x0" else "Audit Failure", pid=788, tid=6244, task_num=14337)
