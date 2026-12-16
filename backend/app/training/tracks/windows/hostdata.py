@@ -297,6 +297,16 @@ def process_4688(rid, time, *, image, pid, parent, ppid, user="a.karimova", sid=
                     tid=7720, version=2, task_num=13312)
 
 
+def process_4689(rid, time, *, image, pid, user="a.karimova", sid=SID_KARIMOVA, logon_id=LOGON_KARIMOVA,
+                 status="0x0") -> WinEvent:
+    data = (("SubjectUserSid", sid), ("SubjectUserName", user), ("SubjectDomainName", DOMAIN), ("SubjectLogonId", logon_id),
+            ("Status", status), ("ProcessId", hexid(pid)), ("ProcessName", image))
+    msg = ("A process has exited.\n\n" + _subject(sid, user, DOMAIN, logon_id) + "\n\n"
+           f"Process Information:\n\tProcess ID:\t{hexid(pid)}\n\tProcess Name:\t{image}\n\tExit Status:\t{status}")
+    return WinEvent(rid, time, "Security", SECURITY, 4689, 0, "Process Termination", msg, data, "Audit Success", pid=4,
+                    tid=7720, task_num=13313)
+
+
 def task_4698(rid, time, *, name, command, user="a.karimova", sid=SID_KARIMOVA, logon_id=LOGON_KARIMOVA) -> WinEvent:
     content = ('<?xml version="1.0" encoding="UTF-16"?>\n'
                '<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\n'

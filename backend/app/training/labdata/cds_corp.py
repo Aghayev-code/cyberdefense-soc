@@ -116,6 +116,9 @@ STORY: tuple[StoryEvent, ...] = (
                f"{SCHEDULED_TASK} scheduled task-ı hər logon-da upd_sync.exe-ni işə salmaq üçün yaradılır.", "T1053.005"),
     StoryEvent("2026-11-18T08:55:00Z", "siem", "fw-edge", "Firewall / Sysmon 3",
                f"upd_sync.exe {C2_IP}:443 ünvanına hər ~60 saniyədən bir qoşulur (beaconing).", "T1071.001"),
+    StoryEvent("2026-11-18T09:01:40Z", "windows", "WS-FIN-07", "Security 4688",
+               "upd_sync.exe cmd.exe ilə domen kəşfiyyatı edir: whoami /all, net user /domain, net group \"Domain Admins\" "
+               "/domain, nltest /dclist.", "T1087.002"),
     StoryEvent("2026-11-18T09:02:10Z", "windows", "SRV-FS-01", "Security 4625",
                f"{SSH_SOURCE_INTERNAL} (WS-FIN-07) ünvanından fayl serverinə NTLM ilə password spraying: 7 hesab, hər birinə "
                "bir-iki parol.", "T1110.003"),
@@ -138,6 +141,9 @@ STORY: tuple[StoryEvent, ...] = (
                "hesab adlarının yoxlanması və svc_legacy üçün AS-REP roasting.", "T1558.003"),
     StoryEvent("2026-11-18T09:40:00Z", "siem", "SIEM", "Korrelyasiya",
                "Phishing → PowerShell → yükləmə → scheduled task → beaconing → SSH → cron: bir hücum zənciri.", ""),
+    StoryEvent("2026-11-18T10:04:11Z", "windows", "WS-FIN-07", "Security 4688",
+               "upd_sync.exe \"net use\" ilə SRV-FS-01-in Backup$ paylaşımına svc_backup hesabı ilə qoşulur; parol "
+               "command line-da açıq görünür.", "T1021.002"),
     StoryEvent("2026-11-18T10:04:12Z", "windows", "DC-01", "Security 4768 / 4769",
                "Oflayn sındırılmış parolla svc_backup servis hesabı WS-FIN-07-dən Kerberos ilə SRV-FS-01-ə daxil olur.",
                "T1078.002"),
